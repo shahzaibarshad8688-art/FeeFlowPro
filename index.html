@@ -1,0 +1,2069 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FeeFlow Pro — Fee Management System</title>
+<meta name="description" content="FeeFlow Pro is a premium, animated Fee Management System for schools and institutes — manage classes, students, monthly fees, payments, receipts and reports in one place.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+/* ============ TOKENS ============ */
+:root{
+  --accent-a:#7C5CFC; --accent-b:#22D3EE; --accent-c:#F472B6;
+  --success:#34D399; --warning:#FBBF24; --danger:#FB7185; --gray-status:#4B5563;
+  --radius-lg:22px; --radius-md:14px; --radius-sm:9px;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+html[data-theme="dark"]{
+  --bg-base:#0A0D16; --bg-base-2:#0E1220;
+  --panel:rgba(255,255,255,0.045); --panel-solid:#131829; --panel-border:rgba(255,255,255,0.09);
+  --text-1:#F3F4F8; --text-2:#A2A9C0; --text-3:#6C7290;
+  --sidebar-bg:rgba(13,16,28,0.7);
+  --input-bg:rgba(255,255,255,0.05);
+  --shadow-glow:0 8px 40px rgba(124,92,252,0.18);
+  --divider:rgba(255,255,255,0.07);
+}
+html[data-theme="light"]{
+  --bg-base:#F1F2FA; --bg-base-2:#E9EBF6;
+  --panel:rgba(255,255,255,0.65); --panel-solid:#FFFFFF; --panel-border:rgba(30,32,60,0.08);
+  --text-1:#181B2E; --text-2:#54587A; --text-3:#8A8EAE;
+  --sidebar-bg:rgba(255,255,255,0.65);
+  --input-bg:rgba(20,20,50,0.04);
+  --shadow-glow:0 8px 32px rgba(124,92,252,0.14);
+  --divider:rgba(20,20,50,0.08);
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{
+  font-family:'Inter',sans-serif; background:var(--bg-base); color:var(--text-1);
+  min-height:100vh; overflow-x:hidden; transition:background .4s var(--ease), color .4s var(--ease);
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4,.display{font-family:'Sora',sans-serif;}
+.mono{font-family:'JetBrains Mono',monospace;}
+a{color:inherit; text-decoration:none;}
+button{font-family:inherit; cursor:pointer;}
+input,select,textarea{font-family:inherit;}
+::-webkit-scrollbar{width:8px; height:8px;}
+::-webkit-scrollbar-thumb{background:var(--panel-border); border-radius:10px;}
+::selection{background:var(--accent-a); color:#fff;}
+
+/* ============ BACKDROP ============ */
+.bg-orbs{position:fixed; inset:0; z-index:0; overflow:hidden; pointer-events:none;}
+.orb{position:absolute; border-radius:50%; filter:blur(80px); opacity:.35; animation:float 18s ease-in-out infinite;}
+.orb1{width:480px; height:480px; background:var(--accent-a); top:-150px; left:-120px; animation-delay:0s;}
+.orb2{width:420px; height:420px; background:var(--accent-b); bottom:-160px; right:-100px; animation-delay:3s;}
+.orb3{width:320px; height:320px; background:var(--accent-c); top:40%; left:60%; animation-delay:6s; opacity:.2;}
+html[data-theme="light"] .orb{opacity:.22;}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(40px,-30px) scale(1.08);}}
+
+/* ============ GLASS COMPONENTS ============ */
+.glass{
+  background:var(--panel); backdrop-filter:blur(22px) saturate(150%); -webkit-backdrop-filter:blur(22px) saturate(150%);
+  border:1px solid var(--panel-border); border-radius:var(--radius-lg);
+  box-shadow:0 4px 30px rgba(0,0,0,.12);
+}
+.card{
+  background:var(--panel); backdrop-filter:blur(22px) saturate(150%); -webkit-backdrop-filter:blur(22px) saturate(150%);
+  border:1px solid var(--panel-border); border-radius:var(--radius-lg); padding:22px;
+  transition:transform .35s var(--ease), box-shadow .35s var(--ease), border-color .35s var(--ease);
+  position:relative; overflow:hidden;
+}
+.card::before{content:'';position:absolute; inset:0; background:linear-gradient(135deg, rgba(124,92,252,.08), transparent 60%); opacity:0; transition:opacity .35s var(--ease); pointer-events:none;}
+.card:hover{transform:translateY(-4px); box-shadow:var(--shadow-glow); border-color:rgba(124,92,252,.3);}
+.card:hover::before{opacity:1;}
+
+.btn{
+  display:inline-flex; align-items:center; gap:8px; justify-content:center;
+  padding:11px 20px; border-radius:12px; border:none; font-weight:600; font-size:14px;
+  transition:transform .25s var(--ease), box-shadow .25s var(--ease), filter .25s var(--ease); position:relative; overflow:hidden;
+}
+.btn:active{transform:scale(.96);}
+.btn-primary{background:linear-gradient(135deg, var(--accent-a), var(--accent-b)); color:#fff; box-shadow:0 4px 18px rgba(124,92,252,.35);}
+.btn-primary:hover{filter:brightness(1.12); box-shadow:0 6px 26px rgba(124,92,252,.5);}
+.btn-ghost{background:var(--input-bg); color:var(--text-1); border:1px solid var(--panel-border);}
+.btn-ghost:hover{background:var(--panel-border);}
+.btn-danger{background:rgba(251,113,133,.15); color:var(--danger); border:1px solid rgba(251,113,133,.3);}
+.btn-danger:hover{background:rgba(251,113,133,.25);}
+.btn-sm{padding:7px 13px; font-size:12.5px; border-radius:9px;}
+.ripple{position:absolute; border-radius:50%; background:rgba(255,255,255,.5); transform:scale(0); animation:ripple .6s ease-out;}
+@keyframes ripple{to{transform:scale(3); opacity:0;}}
+
+input[type=text],input[type=email],input[type=password],input[type=number],input[type=date],input[type=tel],select,textarea{
+  width:100%; padding:11px 14px; border-radius:11px; border:1px solid var(--panel-border);
+  background:var(--input-bg); color:var(--text-1); font-size:14px; outline:none;
+  transition:border-color .25s var(--ease), box-shadow .25s var(--ease);
+}
+input:focus,select:focus,textarea:focus{border-color:var(--accent-a); box-shadow:0 0 0 3px rgba(124,92,252,.15);}
+label{font-size:12.5px; font-weight:600; color:var(--text-2); margin-bottom:6px; display:block;}
+.field{margin-bottom:14px;}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+.grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px;}
+@media(max-width:640px){.grid2,.grid3{grid-template-columns:1fr;}}
+
+/* ============ ANIMATIONS ============ */
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+@keyframes slideUp{from{opacity:0; transform:translateY(22px);}to{opacity:1; transform:translateY(0);}}
+@keyframes scaleIn{from{opacity:0; transform:scale(.92);}to{opacity:1; transform:scale(1);}}
+.fade-in{animation:fadeIn .5s var(--ease) both;}
+.slide-up{animation:slideUp .55s var(--ease) both;}
+.scale-in{animation:scaleIn .35s var(--ease) both;}
+.stagger > *{animation:slideUp .5s var(--ease) both;}
+.stagger > *:nth-child(1){animation-delay:.03s;} .stagger > *:nth-child(2){animation-delay:.08s;}
+.stagger > *:nth-child(3){animation-delay:.13s;} .stagger > *:nth-child(4){animation-delay:.18s;}
+.stagger > *:nth-child(5){animation-delay:.23s;} .stagger > *:nth-child(6){animation-delay:.28s;}
+.stagger > *:nth-child(n+7){animation-delay:.32s;}
+
+.skeleton{background:linear-gradient(90deg, var(--panel-border) 25%, rgba(255,255,255,.15) 50%, var(--panel-border) 75%); background-size:200% 100%; animation:shimmer 1.4s infinite; border-radius:10px;}
+@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+
+/* ============ LOGIN ============ */
+#login-screen{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:20; flex-direction:column; padding:20px;}
+.login-card{width:420px; max-width:100%; padding:40px 36px; animation:scaleIn .6s var(--ease) both;}
+.login-logo{width:56px; height:56px; border-radius:16px; background:linear-gradient(135deg,var(--accent-a),var(--accent-b)); display:flex; align-items:center; justify-content:center; font-family:'Sora'; font-weight:800; font-size:22px; color:#fff; margin:0 auto 18px; box-shadow:0 8px 24px rgba(124,92,252,.4);}
+.login-title{text-align:center; font-size:24px; font-weight:700; margin-bottom:4px;}
+.login-sub{text-align:center; color:var(--text-2); font-size:13.5px; margin-bottom:28px;}
+.login-hint{margin-top:16px; text-align:center; font-size:12px; color:var(--text-3); background:var(--input-bg); padding:8px 12px; border-radius:9px;}
+.row-between{display:flex; align-items:center; justify-content:space-between;}
+.checkbox-row{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-2);}
+.link-sm{font-size:12.5px; color:var(--accent-b); font-weight:600;}
+.link-sm:hover{text-decoration:underline;}
+
+/* ============ APP SHELL ============ */
+#app{display:none; min-height:100vh; position:relative; z-index:1;}
+.shell{display:flex; min-height:100vh;}
+#sidebar{
+  width:252px; flex-shrink:0; background:var(--sidebar-bg); backdrop-filter:blur(24px);
+  border-right:1px solid var(--divider); padding:22px 16px; display:flex; flex-direction:column;
+  position:sticky; top:0; height:100vh; z-index:15; transition:transform .35s var(--ease);
+}
+.brand{display:flex; align-items:center; gap:10px; padding:6px 8px 24px;}
+.brand-mark{width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,var(--accent-a),var(--accent-b)); display:flex; align-items:center; justify-content:center; font-family:'Sora'; font-weight:800; color:#fff; box-shadow:0 4px 14px rgba(124,92,252,.4);}
+.brand-name{font-family:'Sora'; font-weight:700; font-size:16.5px; letter-spacing:.3px;}
+.brand-sub{font-size:10.5px; color:var(--text-3); letter-spacing:1.5px; text-transform:uppercase;}
+.nav-group{margin-bottom:6px;}
+.nav-label{font-size:10.5px; text-transform:uppercase; letter-spacing:1.2px; color:var(--text-3); margin:16px 10px 8px; font-weight:700;}
+.nav-item{
+  display:flex; align-items:center; gap:12px; padding:10.5px 12px; border-radius:12px; color:var(--text-2);
+  font-size:13.7px; font-weight:600; margin-bottom:3px; transition:all .25s var(--ease); position:relative; cursor:pointer;
+}
+.nav-item svg{width:18px; height:18px; flex-shrink:0;}
+.nav-item:hover{background:var(--input-bg); color:var(--text-1);}
+.nav-item.active{background:linear-gradient(135deg, rgba(124,92,252,.18), rgba(34,211,238,.1)); color:var(--text-1); box-shadow:inset 0 0 0 1px rgba(124,92,252,.3);}
+.nav-item.active::before{content:''; position:absolute; left:-16px; top:50%; transform:translateY(-50%); width:4px; height:20px; background:linear-gradient(var(--accent-a),var(--accent-b)); border-radius:4px;}
+.nav-badge{margin-left:auto; background:var(--danger); color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:20px;}
+.sidebar-footer{margin-top:auto; padding-top:14px; border-top:1px solid var(--divider);}
+
+#main-col{flex:1; min-width:0; display:flex; flex-direction:column;}
+#topbar{
+  position:sticky; top:0; z-index:12; display:flex; align-items:center; gap:16px; padding:16px 28px;
+  background:var(--sidebar-bg); backdrop-filter:blur(20px); border-bottom:1px solid var(--divider);
+}
+.search-box{flex:1; max-width:380px; position:relative;}
+.search-box input{padding-left:38px;}
+.search-box svg{position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:var(--text-3);}
+.topbar-actions{display:flex; align-items:center; gap:10px; margin-left:auto;}
+.icon-btn{width:38px; height:38px; border-radius:11px; background:var(--input-bg); border:1px solid var(--panel-border); display:flex; align-items:center; justify-content:center; color:var(--text-2); transition:all .25s var(--ease); position:relative;}
+.icon-btn:hover{color:var(--text-1); background:var(--panel-border); transform:translateY(-2px);}
+.icon-btn svg{width:17px; height:17px;}
+.dot-badge{position:absolute; top:6px; right:6px; width:8px; height:8px; border-radius:50%; background:var(--danger); box-shadow:0 0 0 2px var(--bg-base);}
+.avatar{width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,var(--accent-c),var(--accent-a)); display:flex; align-items:center; justify-content:center; font-weight:700; color:#fff; font-size:13px;}
+
+#view-container{flex:1; padding:26px 28px 40px;}
+
+/* ============ STAT CARDS ============ */
+.stats-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:18px; margin-bottom:24px;}
+.stat-card{padding:20px;}
+.stat-top{display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:14px;}
+.stat-icon{width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center;}
+.stat-icon svg{width:20px; height:20px;}
+.stat-value{font-family:'Sora'; font-size:26px; font-weight:800; letter-spacing:-.5px;}
+.stat-label{font-size:12.5px; color:var(--text-2); margin-top:2px;}
+.stat-trend{font-size:11.5px; font-weight:700; padding:3px 8px; border-radius:20px;}
+.trend-up{background:rgba(52,211,153,.15); color:var(--success);}
+.trend-down{background:rgba(251,113,133,.15); color:var(--danger);}
+
+.section-title{display:flex; align-items:center; justify-content:space-between; margin:28px 0 16px;}
+.section-title h2{font-size:18px; font-weight:700;}
+.section-sub{color:var(--text-3); font-size:12.5px; margin-top:2px;}
+
+.panel-grid{display:grid; grid-template-columns:1.3fr 1fr; gap:18px;}
+@media(max-width:1100px){.panel-grid{grid-template-columns:1fr;}}
+
+/* ============ ORBIT SIGNATURE WIDGET ============ */
+.orbit-wrap{display:flex; flex-direction:column; align-items:center; padding:24px;}
+.orbit-center-label{text-align:center; margin-top:-186px; margin-bottom:150px;}
+.orbit-big{font-family:'Sora'; font-size:34px; font-weight:800;}
+.orbit-small{font-size:11.5px; color:var(--text-3); text-transform:uppercase; letter-spacing:1px;}
+.orbit-legend{display:flex; gap:16px; flex-wrap:wrap; justify-content:center; margin-top:10px;}
+.legend-dot{display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text-2);}
+.legend-dot span{width:8px; height:8px; border-radius:50%; display:inline-block;}
+
+/* ============ TABLES ============ */
+.table-wrap{overflow-x:auto; border-radius:var(--radius-md); border:1px solid var(--panel-border);}
+table{width:100%; border-collapse:collapse; font-size:13.3px; min-width:600px;}
+thead th{text-align:left; padding:13px 16px; font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--text-3); font-weight:700; background:var(--input-bg); white-space:nowrap;}
+tbody td{padding:13px 16px; border-top:1px solid var(--divider); white-space:nowrap;}
+tbody tr{transition:background .2s var(--ease);}
+tbody tr:hover{background:var(--input-bg);}
+.row-clickable{cursor:pointer;}
+.mini-avatar{width:32px; height:32px; border-radius:9px; object-fit:cover; background:linear-gradient(135deg,var(--accent-a),var(--accent-b)); display:inline-flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:12px; vertical-align:middle; margin-right:10px;}
+
+.badge{display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.3px;}
+.badge-paid{background:rgba(52,211,153,.15); color:var(--success);}
+.badge-unpaid{background:rgba(251,113,133,.15); color:var(--danger);}
+.badge-partial{background:rgba(251,191,36,.15); color:var(--warning);}
+.badge-future{background:rgba(148,150,180,.12); color:var(--text-3);}
+.badge-active{background:rgba(52,211,153,.15); color:var(--success);}
+.badge-inactive{background:rgba(107,114,128,.18); color:var(--text-3);}
+
+/* ============ MONTH GRID ============ */
+.month-grid-table th, .month-grid-table td{text-align:center;}
+.month-cell{width:34px; height:26px; border-radius:7px; display:inline-flex; align-items:center; justify-content:center; font-size:10.5px; font-weight:700; cursor:pointer; transition:transform .2s var(--ease), box-shadow .2s var(--ease); color:#0A0D16;}
+.month-cell:hover{transform:scale(1.18); box-shadow:0 4px 14px rgba(0,0,0,.3);}
+.mc-paid{background:var(--success);} .mc-unpaid{background:var(--danger); color:#fff;} .mc-partial{background:var(--warning);} .mc-future{background:transparent; border:1.5px dashed var(--panel-border); color:var(--text-3);}
+
+/* ============ CLASS CARDS ============ */
+.class-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:18px;}
+.class-card{cursor:pointer;}
+.class-card .badge-count{position:absolute; top:18px; right:18px; font-family:'Sora'; font-weight:800; font-size:20px; opacity:.18;}
+.class-icon{width:44px; height:44px; border-radius:13px; background:linear-gradient(135deg,var(--accent-a),var(--accent-b)); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-family:'Sora'; margin-bottom:14px;}
+.class-name{font-weight:700; font-size:15.5px; margin-bottom:4px;}
+.class-meta{font-size:12px; color:var(--text-3);}
+.class-actions{display:flex; gap:8px; margin-top:14px;}
+
+/* ============ MODAL ============ */
+.modal-overlay{position:fixed; inset:0; background:rgba(5,6,15,.6); backdrop-filter:blur(4px); z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; animation:fadeIn .25s var(--ease);}
+.modal-box{width:560px; max-width:100%; max-height:88vh; overflow-y:auto; padding:28px; animation:scaleIn .32s var(--ease);}
+.modal-box.wide{width:760px;}
+.modal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:20px;}
+.modal-head h3{font-size:18px; font-weight:700;}
+.close-x{width:32px; height:32px; border-radius:9px; background:var(--input-bg); display:flex; align-items:center; justify-content:center; color:var(--text-2); border:none;}
+.close-x:hover{background:var(--panel-border); color:var(--text-1);}
+.modal-actions{display:flex; justify-content:flex-end; gap:10px; margin-top:22px; padding-top:18px; border-top:1px solid var(--divider);}
+
+/* ============ TOAST ============ */
+#toast-root{position:fixed; bottom:24px; right:24px; z-index:200; display:flex; flex-direction:column; gap:10px;}
+.toast{padding:13px 18px; border-radius:13px; display:flex; align-items:center; gap:10px; font-size:13.3px; font-weight:600; min-width:240px; animation:slideUp .35s var(--ease); box-shadow:0 10px 30px rgba(0,0,0,.25);}
+.toast svg{width:17px; height:17px; flex-shrink:0;}
+.toast-success{background:linear-gradient(135deg,#1C4A3D,#0F2E27); color:#6EE7B7; border:1px solid rgba(52,211,153,.3);}
+.toast-error{background:linear-gradient(135deg,#4A1C2C,#2E0F17); color:#FDA4AF; border:1px solid rgba(251,113,133,.3);}
+.toast-info{background:linear-gradient(135deg,#241C4A,#170F2E); color:#C4B5FD; border:1px solid rgba(124,92,252,.3);}
+
+/* ============ PROGRESS ============ */
+.progress-bar{height:8px; border-radius:20px; background:var(--input-bg); overflow:hidden; position:relative;}
+.progress-fill{height:100%; border-radius:20px; background:linear-gradient(90deg,var(--accent-a),var(--accent-b)); width:0%; transition:width 1.1s var(--ease);}
+
+/* ============ MISC ============ */
+.pill-tabs{display:flex; gap:6px; background:var(--input-bg); padding:5px; border-radius:12px; width:fit-content; flex-wrap:wrap;}
+.pill-tab{padding:8px 15px; border-radius:9px; font-size:12.8px; font-weight:600; color:var(--text-2); border:none; background:transparent; transition:all .25s var(--ease);}
+.pill-tab.active{background:var(--panel-solid); color:var(--text-1); box-shadow:0 2px 8px rgba(0,0,0,.15);}
+.empty-state{text-align:center; padding:60px 20px; color:var(--text-3);}
+.empty-state svg{width:52px; height:52px; margin-bottom:14px; opacity:.5;}
+.flex-between{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+.text-muted{color:var(--text-3);}
+.profile-header{display:flex; gap:20px; align-items:center; flex-wrap:wrap;}
+.profile-photo{width:84px; height:84px; border-radius:20px; object-fit:cover; background:linear-gradient(135deg,var(--accent-a),var(--accent-b)); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:28px; font-family:'Sora';}
+.kv-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:16px; margin-top:20px;}
+.kv-item{}
+.kv-label{font-size:11px; color:var(--text-3); text-transform:uppercase; letter-spacing:.5px; margin-bottom:3px;}
+.kv-value{font-size:14px; font-weight:600;}
+.qr-box{width:96px; height:96px; border-radius:12px; overflow:hidden; margin-left:auto;}
+.notif-item{display:flex; gap:12px; padding:14px; border-radius:13px; background:var(--input-bg); margin-bottom:10px; align-items:flex-start;}
+.notif-dot{width:8px; height:8px; border-radius:50%; margin-top:6px; flex-shrink:0;}
+.activity-item{display:flex; gap:12px; padding:11px 0; border-bottom:1px solid var(--divider); align-items:flex-start;}
+.activity-item:last-child{border-bottom:none;}
+.activity-icon{width:32px; height:32px; border-radius:9px; display:flex; align-items:center; justify-content:center; flex-shrink:0; background:var(--input-bg);}
+.activity-icon svg{width:15px; height:15px;}
+.upload-drop{border:1.5px dashed var(--panel-border); border-radius:13px; padding:18px; text-align:center; cursor:pointer; transition:all .25s var(--ease);}
+.upload-drop:hover{border-color:var(--accent-a); background:var(--input-bg);}
+.toggle-switch{width:42px; height:24px; border-radius:20px; background:var(--input-bg); border:1px solid var(--panel-border); position:relative; cursor:pointer; transition:all .25s var(--ease); flex-shrink:0;}
+.toggle-switch.on{background:linear-gradient(135deg,var(--accent-a),var(--accent-b)); border-color:transparent;}
+.toggle-knob{position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform .25s var(--ease); box-shadow:0 2px 6px rgba(0,0,0,.3);}
+.toggle-switch.on .toggle-knob{transform:translateX(18px);}
+
+/* ============ FOOTER (DEV CREDIT) ============ */
+.site-footer{
+  margin-top:32px; padding:22px 28px; border-top:1px solid var(--divider);
+  background:linear-gradient(120deg, rgba(124,92,252,.06), rgba(34,211,238,.05), rgba(244,114,182,.05));
+  background-size:200% 200%; animation:footerGradient 10s ease infinite;
+  display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center;
+  animation:fadeIn 1s var(--ease) both, footerGradient 10s ease infinite;
+}
+@keyframes footerGradient{0%{background-position:0% 50%;}50%{background-position:100% 50%;}100%{background-position:0% 50%;}}
+.dev-credit{display:inline-flex; align-items:center; gap:8px; font-family:'Sora'; font-size:13px; font-weight:600; color:var(--text-2); padding:8px 16px; border-radius:30px; border:1px solid var(--panel-border); background:var(--panel); transition:all .4s var(--ease); cursor:default;}
+.dev-credit svg{width:15px; height:15px; color:var(--accent-b); transition:filter .4s var(--ease);}
+.dev-credit b{background:linear-gradient(90deg,var(--accent-a),var(--accent-b),var(--accent-c)); -webkit-background-clip:text; background-clip:text; color:transparent; background-size:200% auto;}
+.dev-credit:hover{box-shadow:0 0 24px rgba(124,92,252,.45), 0 0 8px rgba(34,211,238,.3); border-color:rgba(124,92,252,.5); transform:translateY(-2px);}
+.dev-credit:hover svg{filter:drop-shadow(0 0 6px var(--accent-b));}
+.dev-credit:hover b{animation:shine 1.6s linear infinite;}
+@keyframes shine{to{background-position:200% center;}}
+.copyright-line{font-size:11px; color:var(--text-3); letter-spacing:.3px;}
+
+@media(max-width:900px){
+  #sidebar{position:fixed; left:0; transform:translateX(-104%); box-shadow:0 0 60px rgba(0,0,0,.4);}
+  #sidebar.open{transform:translateX(0);}
+  .stats-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));}
+  .search-box{max-width:none;}
+  #topbar{padding:14px 16px;}
+  #view-container{padding:18px 14px 36px;}
+}
+@media print{
+  #sidebar,#topbar,.site-footer,.no-print{display:none !important;}
+  body{background:#fff !important;}
+}
+</style>
+</head>
+<body>
+
+<div class="bg-orbs"><div class="orb orb1"></div><div class="orb orb2"></div><div class="orb orb3"></div></div>
+
+<!-- ===================== LOGIN SCREEN ===================== -->
+<div id="login-screen">
+  <div class="glass login-card">
+    <div class="login-logo">F</div>
+    <div class="login-title" id="auth-title">Welcome to FeeFlow Pro</div>
+    <div class="login-sub" id="auth-sub">Sign in to manage fees, classes &amp; students</div>
+    <div class="field">
+      <label>Email Address</label>
+      <input type="email" id="login-email" placeholder="admin@feeflowpro.com" value="admin@feeflowpro.com">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="••••••••" value="feeflow123">
+    </div>
+    <div id="extra-login-fields">
+      <div class="row-between" style="margin-bottom:20px;">
+        <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="remember-me" checked style="width:auto;"> Remember me</label>
+        <a href="#" class="link-sm" id="forgot-link">Forgot password?</a>
+      </div>
+    </div>
+    <button class="btn btn-primary" style="width:100%;" id="main-auth-btn" type="button">Sign In Securely</button>
+    <button class="btn btn-ghost" style="width:100%; margin-top:10px;" id="toggle-auth-mode-btn" type="button">Create New Account</button>
+    <div class="login-hint" id="login-hint-text">Demo credentials are pre-filled — just click Sign In.<br>Session is stored securely inside your browser's LocalStorage.</div>
+  </div>
+  <div class="site-footer" style="margin-top:26px; background:none; border:none;">
+    <div class="dev-credit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>
+      Composed &amp; Built by <b>SHAHZAIB ARSHAD KHAGGA</b>
+    </div>
+    <div class="copyright-line">© 2026 All Rights Reserved.</div>
+  </div>
+</div>
+<!-- ===================== APP SHELL ===================== -->
+<div id="app">
+<div class="shell">
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">F</div>
+      <div>
+        <div class="brand-name">FeeFlow Pro</div>
+        <div class="brand-sub">Fee Management</div>
+      </div>
+    </div>
+    <div style="flex:1; overflow-y:auto;">
+      <div class="nav-group">
+        <div class="nav-item" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+          Dashboard
+        </div>
+        <div class="nav-item" data-view="classes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          Classes
+        </div>
+        <div class="nav-item" data-view="students">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Students
+        </div>
+        <div class="nav-item" data-view="monthly">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          Monthly Fees
+        </div>
+      </div>
+      <div class="nav-label">Insights</div>
+      <div class="nav-group">
+        <div class="nav-item" data-view="reports">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-6 4 3 5-7"/></svg>
+          Reports
+        </div>
+        <div class="nav-item" data-view="notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          Notifications
+          <span class="nav-badge" id="notif-count">0</span>
+        </div>
+      </div>
+      <div class="nav-label">System</div>
+      <div class="nav-group">
+        <div class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.31.22.65.22 1H21a2 2 0 0 1 0 4h-.09c-.35 0-.69.08-1 .22z"/></svg>
+          Settings
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="nav-item" onclick="handleLogout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg> Logout</div>
+    </div>
+  </aside>
+
+  <div id="main-col">
+    <header id="topbar">
+      <button class="icon-btn no-print" id="menu-toggle" style="display:none;" onclick="document.getElementById('sidebar').classList.toggle('open')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+      </button>
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="text" id="global-search" placeholder="Search students, roll no, phone... ( / )" oninput="onGlobalSearch(this.value)">
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="undo-btn" title="Undo last action" onclick="undoLast()" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 7"/></svg>
+        </button>
+        <button class="icon-btn" title="Toggle theme" onclick="toggleTheme()">
+          <svg id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
+        </button>
+        <button class="icon-btn" title="Notifications" onclick="navigate('notifications')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span class="dot-badge" id="notif-dot" style="display:none;"></span>
+        </button>
+        <div class="avatar" id="topbar-avatar">A</div>
+      </div>
+    </header>
+    <main id="view-container"></main>
+    <footer class="site-footer">
+      <div class="dev-credit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>
+        Composed &amp; Built by <b>SHAHZAIB ARSHAD KHAGGA</b>
+      </div>
+      <div class="copyright-line">© 2026 All Rights Reserved.</div>
+    </footer>
+  </div>
+</div>
+</div>
+
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<script>
+/* ================================================================
+   FEEFLOW PRO — application logic
+   ================================================================ */
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const STORE_KEY = 'feeflow-db-v1';
+const SESSION_KEY = 'feeflow-session-v1';
+
+let db = null;
+let state = {
+  theme: 'dark', currentView: 'dashboard', selectedClassId: null, selectedStudentId: null,
+  selectedYear: new Date().getFullYear(), searchQuery: '', studentFilterClass: 'all',
+  monthlyFilterClass: 'all', reportType: 'monthly'
+};
+let undoSnapshot = null;
+let charts = {};
+
+/* ---------------- utils ---------------- */
+function uid(prefix){ return prefix + '-' + Math.random().toString(36).slice(2,8).toUpperCase(); }
+function pad(n){ return n<10 ? '0'+n : ''+n; }
+function fmtMoney(n){
+  n = Number(n)||0;
+  const sym = (db && db.settings.currency) || 'PKR';
+  return sym + ' ' + n.toLocaleString('en-US', {maximumFractionDigits:0});
+}
+function fmtDate(d){ if(!d) return '—'; const dt = new Date(d); return dt.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function escapeHtml(s){ return (s??'').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function initials(name){ return (name||'?').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
+
+/* ---------------- Real LocalStorage Engine (100% Offline) ---------------- */
+function userDataKey(email){ return 'feeflow_data_' + String(email||'').trim().toLowerCase(); }
+function getUserKey() {
+  const session = localStorage.getItem(SESSION_KEY);
+  if (!session) return userDataKey('admin@feeflowpro.com');
+  try {
+    const user = JSON.parse(session);
+    return user && user.email ? userDataKey(user.email) : userDataKey('admin@feeflowpro.com');
+  } catch(e) {
+    return userDataKey('admin@feeflowpro.com');
+  }
+}
+
+function loadDB(){
+  try{
+    const key = getUserKey();
+    const saved = localStorage.getItem(key);
+    if(saved){ db = JSON.parse(saved); migrateDB(); return; }
+  }catch(e){ console.error('LocalStorage load failed', e); }
+  db = seedDB();
+  saveDB();
+}
+
+function saveDB(showToast){
+  try{
+    const key = getUserKey();
+    localStorage.setItem(key, JSON.stringify(db));
+    if(showToast) toast('Changes saved automatically', 'success');
+  }catch(e){ console.error('LocalStorage save failed', e); toast('Could not save data locally', 'error'); }
+}
+function snapshotForUndo(){
+  try{
+    undoSnapshot = JSON.parse(JSON.stringify(db));
+    const btn = document.getElementById('undo-btn');
+    if(btn) btn.style.display = 'flex';
+  }catch(e){ console.error('Snapshot for undo failed', e); }
+}
+function undoLast(){
+  if(!undoSnapshot){ toast('Nothing to undo', 'info'); return; }
+  db = undoSnapshot; undoSnapshot = null;
+  document.getElementById('undo-btn').style.display='none';
+  saveDB(); toast('Last action undone', 'success'); render();
+}
+function migrateDB(){
+  if(!db) return;
+  if(!db.classes) db.classes = [];
+  if(!db.students) db.students = [];
+  if(!db.feeRecords) db.feeRecords = [];
+  if(!db.activityLog) db.activityLog = [];
+  if(!db.notifications) db.notifications = [];
+  if(!db.admin) db.admin = {email:'', password:'', name:'Account Owner'};
+  if(!db.settings) db.settings = {};
+  const defaults = {instituteName:'My Institute', address:'', phone:'', email:'', website:'', currency:'PKR', session:'', receiptFooter:'Thank you for your payment. Fees once paid are non-refundable.', signature:'Authorized Signatory', watermark:true, theme:'dark'};
+  Object.keys(defaults).forEach(k=>{ if(db.settings[k]===undefined) db.settings[k] = defaults[k]; });
+}
+/* ---------------- seed data ---------------- */
+function seedDB(){
+  const classNames = ['Nursery','Prep','Class 1','Class 2','Class 3','Class 4','Class 5','Class 6'];
+  const classes = classNames.map((n,i)=>({id:uid('CLS'), name:n, section:'A', order:i, fee: 2500 + i*500}));
+  const firstNames = ['Ahmed','Ayesha','Bilal','Hina','Usman','Sara','Hamza','Zoya','Ali','Mahnoor','Fahad','Areeba','Kashan','Iqra','Danish','Rimsha','Talha','Laiba'];
+  const lastNames = ['Khan','Malik','Sheikh','Butt','Chaudhry','Raza','Iqbal','Farooq','Javed','Aslam'];
+  const students = [];
+  let roll = 1;
+  classes.forEach((cls, ci)=>{
+    const count = 3 + (ci%3);
+    for(let i=0;i<count;i++){
+      const fn = firstNames[Math.floor(Math.random()*firstNames.length)];
+      const ln = lastNames[Math.floor(Math.random()*lastNames.length)];
+      students.push({
+        id: uid('STU'), name: fn+' '+ln, fatherName: lastNames[Math.floor(Math.random()*lastNames.length)]+' '+ln,
+        motherName: 'Mrs. '+ln, classId: cls.id, section:'A', roll: roll++,
+        monthlyFee: cls.fee, admissionFee: 5000, annualCharges: 3000, discount:0, scholarship:0,
+        phone:'0300-'+Math.floor(1000000+Math.random()*8999999), guardianNumber:'0321-'+Math.floor(1000000+Math.random()*8999999),
+        cnic:'35201-'+Math.floor(1000000+Math.random()*8999999)+'-1', address:'Street '+(i+1)+', Multan, Pakistan',
+        admissionDate: '2024-0'+(1+(ci%9))+'-1'+(i%9), photo:null, status:'active', notes:''
+      });
+    }
+  });
+  const feeRecords = [];
+  const now = new Date(); const year = now.getFullYear(); const curMonth = now.getMonth();
+  students.forEach(s=>{
+    for(let m=0;m<=curMonth;m++){
+      const roll = Math.random();
+      let status='unpaid', paidAmount=0, paymentDate=null, receiptNo=null;
+      if(roll<0.6){ status='paid'; paidAmount=s.monthlyFee; paymentDate= year+'-'+pad(m+1)+'-0'+(1+Math.floor(Math.random()*8)); receiptNo='RC-'+Math.floor(10000+Math.random()*89999); }
+      else if(roll<0.8){ status='partial'; paidAmount=Math.floor(s.monthlyFee*0.5); paymentDate= year+'-'+pad(m+1)+'-1'+(Math.floor(Math.random()*8)); receiptNo='RC-'+Math.floor(10000+Math.random()*89999); }
+      feeRecords.push({id:uid('FEE'), studentId:s.id, year, month:m, amount:s.monthlyFee, status, paidAmount, lateFee:0, discount:0, paymentDate, receiptNo, notes:''});
+    }
+  });
+  return {
+    admin:{email:'admin@feeflowpro.com', password:'feeflow123', name:'Shahzaib Khagga'},
+    classes, students, feeRecords,
+    activityLog:[{id:uid('LOG'), text:'System initialized with demo data', ts:Date.now()}],
+    notifications:[],
+    settings:{instituteName:'FeeFlow Pro Institute', address:'123 Cantonment Road, Multan, Pakistan', phone:'+92 300 1234567', email:'info@feeflowpro.com', website:'www.feeflowpro.com', currency:'PKR', session:'2025 - 2026', receiptFooter:'Thank you for your payment. Fees once paid are non-refundable.', signature:'Authorized Signatory', watermark:true, theme:'dark'}
+  };
+}
+
+/* ---------------- toast ---------------- */
+function toast(msg, type='info'){
+  const root = document.getElementById('toast-root');
+  const el = document.createElement('div');
+  el.className = 'toast toast-'+type;
+  const icons = {success:'<path d="M20 6L9 17l-5-5"/>', error:'<path d="M18 6L6 18M6 6l12 12"/>', info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'};
+  el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${icons[type]||icons.info}</svg><span>${escapeHtml(msg)}</span>`;
+  root.appendChild(el);
+  setTimeout(()=>{ el.style.animation='fadeIn .3s reverse'; setTimeout(()=>el.remove(), 280); }, 3200);
+}
+function logActivity(text){
+  db.activityLog.unshift({id:uid('LOG'), text, ts:Date.now()});
+  db.activityLog = db.activityLog.slice(0,40);
+}
+
+/* ---------------- Dynamic Notifications Engine (No Faltoo Alerts) ---------------- */
+function pushNotification(text, type='info') {
+  if(!db.notifications) db.notifications = [];
+  db.notifications.unshift({ id: uid('NOT'), text, type, ts: Date.now() });
+  db.notifications = db.notifications.slice(0, 30);
+  updateNotifBadge();
+}
+
+/* ================================================================
+   MODAL, RIPPLE, AUTH, THEME, NAVIGATION, RENDER DISPATCHER
+   ================================================================ */
+function openModal(html, wide){
+  document.getElementById('modal-root').innerHTML = `<div class="modal-overlay" onclick="if(event.target===this) closeModal()"><div class="glass modal-box ${wide?'wide':''}">${html}</div></div>`;
+}
+function closeModal(){ document.getElementById('modal-root').innerHTML=''; }
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape') closeModal();
+  const tag = document.activeElement.tagName;
+  const typing = tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT';
+  if(!typing && e.key==='/'){ e.preventDefault(); document.getElementById('global-search')?.focus(); }
+  if(!typing && e.key.toLowerCase()==='n' && db){ openStudentModal(); }
+});
+
+document.addEventListener('click', e=>{
+  const btn = e.target.closest('.btn');
+  if(!btn) return;
+  const r = document.createElement('span'); r.className='ripple';
+  const rect = btn.getBoundingClientRect();
+  const size = Math.max(rect.width, rect.height);
+  r.style.width = r.style.height = size+'px';
+  r.style.left = (e.clientX - rect.left - size/2)+'px';
+  r.style.top = (e.clientY - rect.top - size/2)+'px';
+  btn.style.position = btn.style.position||'relative'; btn.style.overflow='hidden';
+  btn.appendChild(r); setTimeout(()=>r.remove(), 650);
+});
+let isRegisterMode = false;
+const USERS_INDEX_KEY = 'feeflow_users_index_v1';
+const SITE_SETTINGS_KEY = 'feeflow_site_settings_v1';
+
+/* ---------------- Multi-user account directory ---------------- */
+function loadUsersIndex(){
+  try{
+    const raw = localStorage.getItem(USERS_INDEX_KEY);
+    if(raw) return JSON.parse(raw);
+  }catch(e){ console.error('Users index load failed', e); }
+  return [];
+}
+function saveUsersIndex(list){
+  localStorage.setItem(USERS_INDEX_KEY, JSON.stringify(list));
+}
+function findUserRecord(email){
+  email = String(email||'').trim().toLowerCase();
+  return loadUsersIndex().find(u=>u.email===email);
+}
+function ensureSeedAdminUser(){
+  const users = loadUsersIndex();
+  if(!users.some(u=>u.email==='admin@feeflowpro.com')){
+    users.push({email:'admin@feeflowpro.com', password:'feeflow123', name:'Shahzaib Khagga', role:'admin', createdAt:Date.now()});
+    saveUsersIndex(users);
+  }
+  const dataKey = userDataKey('admin@feeflowpro.com');
+  if(!localStorage.getItem(dataKey)){
+    localStorage.setItem(dataKey, JSON.stringify(seedDB()));
+  }
+}
+function isValidEmail(email){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
+function passwordStrengthOK(pass){ return !!pass && pass.length>=6; }
+function currentUserRecord(){
+  try{
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY));
+    return s ? findUserRecord(s.email) : null;
+  }catch(e){ return null; }
+}
+function isSuperAdmin(){
+  const u = currentUserRecord();
+  return !!(u && u.role === 'admin');
+}
+function freshUserDB(email, name){
+  return {
+    admin:{email, password:'', name: name || (email.split('@')[0])},
+    classes:[], students:[], feeRecords:[],
+    activityLog:[{id:uid('LOG'), text:'Account created', ts:Date.now()}],
+    notifications:[],
+    settings:{instituteName:'My Institute', address:'', phone:'', email:email, website:'', currency:'PKR', session:'', receiptFooter:'Thank you for your payment. Fees once paid are non-refundable.', signature:'Authorized Signatory', watermark:true, theme:'dark'}
+  };
+}
+
+/* ---------------- Site-wide branding (admin controlled) ---------------- */
+function loadSiteSettings(){
+  try{
+    const raw = localStorage.getItem(SITE_SETTINGS_KEY);
+    if(raw) return Object.assign({siteName:'FeeFlow Pro', logoText:'F', logoImage:null, contactEmail:'info@feeflowpro.com', contactPhone:'+92 300 1234567', accent:'#7C5CFC'}, JSON.parse(raw));
+  }catch(e){}
+  return {siteName:'FeeFlow Pro', logoText:'F', logoImage:null, contactEmail:'info@feeflowpro.com', contactPhone:'+92 300 1234567', accent:'#7C5CFC'};
+}
+function saveSiteSettings(s){ localStorage.setItem(SITE_SETTINGS_KEY, JSON.stringify(s)); }
+function applySiteBranding(){
+  const site = loadSiteSettings();
+  document.title = site.siteName + ' — Fee Management System';
+  document.querySelectorAll('.brand-name').forEach(el=> el.textContent = site.siteName);
+  document.querySelectorAll('.brand-mark').forEach(el=>{
+    el.innerHTML = site.logoImage ? `<img src="${site.logoImage}" style="width:100%;height:100%;object-fit:cover;border-radius:11px;">` : escapeHtml(site.logoText||'F');
+  });
+  document.querySelectorAll('.login-logo').forEach(el=>{
+    el.innerHTML = site.logoImage ? `<img src="${site.logoImage}" style="width:100%;height:100%;object-fit:cover;border-radius:16px;">` : escapeHtml(site.logoText||'F');
+  });
+  if(!isRegisterMode){
+    const t = document.getElementById('auth-title');
+    if(t) t.textContent = 'Welcome to ' + site.siteName;
+  }
+  if(site.accent){
+    document.documentElement.style.setProperty('--accent-a', site.accent);
+  }
+}
+
+function toggleAuthMode() {
+  isRegisterMode = !isRegisterMode;
+  const site = loadSiteSettings();
+  const title = document.getElementById('auth-title');
+  const sub = document.getElementById('auth-sub');
+  const extraFields = document.getElementById('extra-login-fields');
+  const mainBtn = document.getElementById('main-auth-btn');
+  const toggleBtn = document.getElementById('toggle-auth-mode-btn');
+  const hint = document.getElementById('login-hint-text');
+
+  if (isRegisterMode) {
+    title.textContent = 'Create New Account';
+    sub.textContent = 'Register with your email and password';
+    extraFields.style.display = 'none';
+    mainBtn.textContent = 'Sign Up & Create Account';
+    toggleBtn.textContent = 'Already have an account? Sign In';
+    hint.textContent = 'Password must be at least 6 characters. Your data is saved privately under your own account.';
+  } else {
+    title.textContent = 'Welcome to ' + site.siteName;
+    sub.textContent = 'Sign in to manage fees, classes & students';
+    extraFields.style.display = 'block';
+    mainBtn.textContent = 'Sign In Securely';
+    toggleBtn.textContent = 'Create New Account';
+    hint.textContent = "Demo credentials are pre-filled — just click Sign In.<br>Session is stored securely inside your browser's LocalStorage.";
+  }
+}
+
+function loginAsUser(email){
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ email, ts: Date.now() }));
+  const dbKey = userDataKey(email);
+  const saved = localStorage.getItem(dbKey);
+  if(saved){
+    db = JSON.parse(saved);
+  } else {
+    db = freshUserDB(email);
+    localStorage.setItem(dbKey, JSON.stringify(db));
+  }
+  migrateDB();
+  enterApp();
+}
+
+function handleAuthSubmit(e) {
+  if (e) e.preventDefault();
+  const emailInput = document.getElementById('login-email');
+  const passInput = document.getElementById('login-password');
+  const email = emailInput.value.trim().toLowerCase();
+  const pass = passInput.value;
+
+  if (!email || !pass) {
+    toast('Please enter both email and password', 'error');
+    return;
+  }
+  if (!isValidEmail(email)) {
+    toast('Please enter a valid email address', 'error');
+    return;
+  }
+
+  const existing = findUserRecord(email);
+
+  if (isRegisterMode) {
+    if (!passwordStrengthOK(pass)) {
+      toast('Password must be at least 6 characters', 'error');
+      return;
+    }
+    if (existing) {
+      /* Account already exists — recover it instead of creating a duplicate */
+      if (existing.password === pass) {
+        loginAsUser(email);
+        toast('Account already exists — welcome back! Your data has been restored.', 'success');
+      } else {
+        toast('This email is already registered. Please sign in instead.', 'error');
+      }
+      return;
+    }
+    const users = loadUsersIndex();
+    const newUser = { email, password: pass, name: email.split('@')[0], role: 'user', createdAt: Date.now() };
+    users.push(newUser);
+    saveUsersIndex(users);
+    db = freshUserDB(email, newUser.name);
+    db.admin.password = pass;
+    localStorage.setItem(userDataKey(email), JSON.stringify(db));
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ email, ts: Date.now() }));
+    toast('Account created successfully!', 'success');
+    enterApp();
+  } else {
+    if (!existing) {
+      toast('No account found with this email. Please create one.', 'error');
+      return;
+    }
+    if (existing.password !== pass) {
+      toast('Invalid email or password', 'error');
+      return;
+    }
+    loginAsUser(email);
+    toast('Signed in successfully!', 'success');
+  }
+}
+document.getElementById('forgot-link').addEventListener('click', e=>{
+  e.preventDefault();
+  if(isSuperAdmin()){
+    toast('As admin, use Settings → Manage Users to reset any password.', 'info');
+  } else {
+    toast('Password reset requires an administrator. Please contact your system admin.', 'info');
+  }
+});
+function enterApp(){
+  const loginScr = document.getElementById('login-screen');
+  if (loginScr) loginScr.style.display = 'none';
+  const appEl = document.getElementById('app');
+  if (appEl) appEl.style.display = 'block';
+
+  applySiteBranding();
+  if (db && db.settings && db.settings.theme) {
+    state.theme = db.settings.theme;
+    document.documentElement.setAttribute('data-theme', state.theme);
+    const themeIcon = document.getElementById('theme-icon');
+    if (themeIcon) {
+      themeIcon.innerHTML = state.theme==='dark'
+        ? '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>'
+        : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+    }
+  }
+  if (db && db.admin && db.admin.name) {
+    const avatar = document.getElementById('topbar-avatar');
+    if (avatar) avatar.textContent = initials(db.admin.name);
+  }
+  if (typeof render === 'function') {
+    render();
+  } else {
+    location.reload();
+  }
+}
+function handleLogout(){
+  localStorage.removeItem(SESSION_KEY);
+  location.reload();
+}
+
+function toggleTheme(){
+  state.theme = state.theme==='dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', state.theme);
+  document.getElementById('theme-icon').innerHTML = state.theme==='dark'
+    ? '<circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>'
+    : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  if(db && db.settings){ db.settings.theme = state.theme; saveDB(); }
+  refreshChartsTheme();
+}
+
+function navigate(view){
+  state.currentView = view; state.selectedStudentId=null;
+  document.querySelectorAll('.nav-item[data-view]').forEach(n=>n.classList.toggle('active', n.dataset.view===view));
+  document.getElementById('sidebar').classList.remove('open');
+  render();
+}
+document.querySelectorAll('.nav-item[data-view]').forEach(n=> n.addEventListener('click', ()=>navigate(n.dataset.view)) );
+
+function onGlobalSearch(v){
+  state.searchQuery = v.toLowerCase();
+  if(state.currentView!=='students') navigate('students');
+  else renderStudents();
+}
+
+function render(){
+  updateNotifBadge();
+  const c = document.getElementById('view-container');
+  c.style.opacity=0;
+  setTimeout(()=>{
+    switch(state.currentView){
+      case 'dashboard': renderDashboard(); break;
+      case 'classes': renderClasses(); break;
+      case 'students': renderStudents(); break;
+      case 'studentProfile': renderStudentProfile(); break;
+      case 'monthly': renderMonthlyFees(); break;
+      case 'reports': renderReports(); break;
+      case 'notifications': renderNotifications(); break;
+      case 'settings': renderSettings(); break;
+    }
+    c.style.opacity=1; c.classList.remove('fade-in'); void c.offsetWidth; c.classList.add('fade-in');
+  }, 60);
+}
+
+/* ================================================================
+   DASHBOARD
+   ================================================================ */
+function computeStats(){
+  const now = new Date(); const y = now.getFullYear(); const m = now.getMonth();
+  const totalStudents = db.students.length;
+  const activeStudents = db.students.filter(s=>s.status==='active').length;
+  const inactiveStudents = totalStudents - activeStudents;
+  const totalClasses = db.classes.length;
+  const thisMonthRecords = db.feeRecords.filter(f=>f.year===y && f.month===m);
+  const collectedThisMonth = thisMonthRecords.reduce((a,f)=>a+f.paidAmount,0);
+  const pendingFees = db.feeRecords.filter(f=>f.year===y && f.month<=m).reduce((a,f)=>a + Math.max(0,f.amount - f.paidAmount),0);
+  const todayCollection = db.feeRecords.filter(f=>f.paymentDate===todayStr()).reduce((a,f)=>a+f.paidAmount,0);
+  const yearlyCollection = db.feeRecords.filter(f=>f.year===y).reduce((a,f)=>a+f.paidAmount,0);
+  return {totalStudents, activeStudents, inactiveStudents, totalClasses, collectedThisMonth, pendingFees, todayCollection, yearlyCollection, y, m};
+}
+function animateCounter(el, target, isMoney){
+  let start=0; const dur=900; const t0=performance.now();
+  function step(t){
+    const p = Math.min(1,(t-t0)/dur); const val = Math.floor(start + (target-start)*(1-Math.pow(1-p,3)));
+    el.textContent = isMoney ? fmtMoney(val) : val.toLocaleString();
+    if(p<1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+function renderDashboard(){
+  const st = computeStats();
+  const cards = [
+    {label:'Total Students', value:st.totalStudents, money:false, icon:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75', color:'var(--accent-a)', trend:'+4.2%', up:true},
+    {label:'Total Classes', value:st.totalClasses, money:false, icon:'M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5', color:'var(--accent-b)', trend:'stable', up:true},
+    {label:"Collected This Month", value:st.collectedThisMonth, money:true, icon:'M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', color:'var(--success)', trend:'+12%', up:true},
+    {label:'Pending Fees', value:st.pendingFees, money:true, icon:'M12 8v4l3 3M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', color:'var(--danger)', trend:'-3%', up:false},
+    {label:"Today's Collection", value:st.todayCollection, money:true, icon:'M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11', color:'var(--accent-c)', trend:'live', up:true},
+    {label:'Active Students', value:st.activeStudents, money:false, icon:'M20 6L9 17l-5-5', color:'var(--success)', trend:st.inactiveStudents+' inactive', up:true},
+  ];
+  const html = `
+  <div class="flex-between fade-in">
+    <div>
+      <h1 style="font-size:22px; font-weight:800;">Welcome back, ${escapeHtml(db.admin.name)} 👋</h1>
+      <div class="section-sub">Here's what's happening at ${escapeHtml(db.settings.instituteName)} today.</div>
+    </div>
+    <div class="pill-tabs">
+      <button class="pill-tab active">${st.y}</button>
+    </div>
+  </div>
+
+  <div class="stats-grid stagger" style="margin-top:22px;">
+    ${cards.map(c=>`
+      <div class="card stat-card">
+        <div class="stat-top">
+          <div class="stat-icon" style="background:${c.color}22; color:${c.color};"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${c.icon.startsWith('M')?`<path d="${c.icon}"/>`:c.icon}</svg></div>
+          <span class="stat-trend ${c.up?'trend-up':'trend-down'}">${c.trend}</span>
+        </div>
+        <div class="stat-value" data-counter="${c.value}" data-money="${c.money}">0</div>
+        <div class="stat-label">${c.label}</div>
+      </div>
+    `).join('')}
+  </div>
+
+  <div class="panel-grid">
+    <div class="card slide-up">
+      <div class="flex-between"><h3 style="font-size:15px; font-weight:700;">Monthly Collection Trend</h3><span class="section-sub">${st.y}</span></div>
+      <div style="height:260px; margin-top:14px;"><canvas id="chart-monthly"></canvas></div>
+    </div>
+    <div class="card slide-up">
+      <h3 style="font-size:15px; font-weight:700; text-align:center;">Yearly Collection Orbit</h3>
+      <div class="orbit-wrap" id="orbit-wrap"></div>
+    </div>
+  </div>
+
+  <div class="panel-grid" style="margin-top:18px;">
+    <div class="card slide-up">
+      <div class="flex-between"><h3 style="font-size:15px; font-weight:700;">Payment Status Breakdown</h3></div>
+      <div style="height:230px; margin-top:14px; display:flex; align-items:center; justify-content:center;"><canvas id="chart-pie"></canvas></div>
+    </div>
+    <div class="card slide-up">
+      <div class="flex-between"><h3 style="font-size:15px; font-weight:700;">Recent Activity</h3></div>
+      <div style="margin-top:8px; max-height:260px; overflow-y:auto;">
+        ${db.activityLog.slice(0,8).map(a=>`
+          <div class="activity-item">
+            <div class="activity-icon"><svg viewBox="0 0 24 24" fill="none" stroke="var(--accent-b)" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+            <div>
+              <div style="font-size:13px; font-weight:500;">${escapeHtml(a.text)}</div>
+              <div class="text-muted" style="font-size:11px; margin-top:2px;">${new Date(a.ts).toLocaleString()}</div>
+            </div>
+          </div>`).join('') || '<div class="empty-state">No recent activity</div>'}
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title"><h2>Recently Paid Students</h2></div>
+  <div class="table-wrap card" style="padding:0;">
+    <table>
+      <thead><tr><th>Student</th><th>Class</th><th>Amount</th><th>Date</th><th>Receipt</th></tr></thead>
+      <tbody>
+        ${db.feeRecords.filter(f=>f.paymentDate).sort((a,b)=>new Date(b.paymentDate)-new Date(a.paymentDate)).slice(0,6).map(f=>{
+          const s = db.students.find(x=>x.id===f.studentId); if(!s) return '';
+          const cls = db.classes.find(c=>c.id===s.classId);
+          return `<tr><td><span class="mini-avatar">${initials(s.name)}</span>${escapeHtml(s.name)}</td><td>${cls?escapeHtml(cls.name):'—'}</td><td class="mono">${fmtMoney(f.paidAmount)}</td><td>${fmtDate(f.paymentDate)}</td><td class="mono text-muted">${f.receiptNo||'—'}</td></tr>`;
+        }).join('') || '<tr><td colspan="5" class="empty-state">No payments yet</td></tr>'}
+      </tbody>
+    </table>
+  </div>
+  `;
+  document.getElementById('view-container').innerHTML = html;
+  document.querySelectorAll('[data-counter]').forEach(el=> animateCounter(el, Number(el.dataset.counter), el.dataset.money==='true') );
+  drawMonthlyChart(st.y); drawPieChart(); drawOrbit(st);
+}
+
+function chartColors(){
+  const dark = state.theme==='dark';
+  return {grid: dark?'rgba(255,255,255,.06)':'rgba(20,20,60,.06)', text: dark?'#A2A9C0':'#54587A'};
+}
+function drawMonthlyChart(year){
+  const ctx = document.getElementById('chart-monthly'); if(!ctx) return;
+  const data = MONTHS.map((_,m)=> db.feeRecords.filter(f=>f.year===year && f.month===m).reduce((a,f)=>a+f.paidAmount,0));
+  const cc = chartColors();
+  if(charts.monthly) charts.monthly.destroy();
+  const grad = ctx.getContext('2d').createLinearGradient(0,0,0,260);
+  grad.addColorStop(0,'rgba(124,92,252,.7)'); grad.addColorStop(1,'rgba(34,211,238,.15)');
+  charts.monthly = new Chart(ctx, {type:'bar', data:{labels:MONTHS_SHORT, datasets:[{label:'Collected', data, backgroundColor:grad, borderRadius:8, maxBarThickness:28}]},
+    options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{
+      x:{grid:{display:false}, ticks:{color:cc.text, font:{size:11}}},
+      y:{grid:{color:cc.grid}, ticks:{color:cc.text, font:{size:10}, callback:v=>v>=1000?(v/1000)+'k':v}}
+    }, animation:{duration:900, easing:'easeOutQuart'}}});
+}
+function drawPieChart(){
+  const ctx = document.getElementById('chart-pie'); if(!ctx) return;
+  const now = new Date(); const y=now.getFullYear(), m=now.getMonth();
+  const recs = db.feeRecords.filter(f=>f.year===y && f.month===m);
+  const paid = recs.filter(f=>f.status==='paid').length;
+  const partial = recs.filter(f=>f.status==='partial').length;
+  const unpaid = recs.filter(f=>f.status==='unpaid').length;
+  if(charts.pie) charts.pie.destroy();
+  charts.pie = new Chart(ctx, {type:'doughnut', data:{labels:['Paid','Partial','Unpaid'], datasets:[{data:[paid,partial,unpaid], backgroundColor:['#34D399','#FBBF24','#FB7185'], borderWidth:0}]},
+    options:{responsive:true, maintainAspectRatio:false, cutout:'68%', plugins:{legend:{position:'bottom', labels:{color:chartColors().text, boxWidth:10, font:{size:11}}}}, animation:{animateRotate:true, duration:900}}});
+}
+function drawOrbit(st){
+  const wrap = document.getElementById('orbit-wrap'); if(!wrap) return;
+  const monthTotals = MONTHS.map((_,m)=>{
+    const recs = db.feeRecords.filter(f=>f.year===st.y && f.month===m);
+    const collected = recs.reduce((a,f)=>a+f.paidAmount,0); const due = recs.reduce((a,f)=>a+f.amount,0);
+    return due>0 ? collected/due : -1;
+  });
+  const size=220, cx=110, cy=110, r=88;
+  let dots='';
+  monthTotals.forEach((pct,i)=>{
+    const angle = (i/12)*Math.PI*2 - Math.PI/2;
+    const x = cx + r*Math.cos(angle), y = cy + r*Math.sin(angle);
+    let color = 'var(--gray-status)';
+    if(pct>=0.9) color='#34D399'; else if(pct>=0.5) color='#FBBF24'; else if(pct>=0) color='#FB7185';
+    dots += `<circle cx="${x}" cy="${y}" r="7" fill="${color}" stroke="${state.theme==='dark'?'#0A0D16':'#F1F2FA'}" stroke-width="2" opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${i*0.06}s" dur=".4s" fill="freeze"/></circle>`;
+  });
+  const totalDue = db.feeRecords.filter(f=>f.year===st.y).reduce((a,f)=>a+f.amount,0);
+  const totalCollected = st.yearlyCollection;
+  const pctOverall = totalDue>0 ? Math.round((totalCollected/totalDue)*100) : 0;
+  const circumference = 2*Math.PI*70;
+  wrap.innerHTML = `
+    <svg width="${size}" height="${size}" viewBox="0 0 220 220">
+      <circle cx="110" cy="110" r="70" fill="none" stroke="var(--panel-border)" stroke-width="10"/>
+      <circle cx="110" cy="110" r="70" fill="none" stroke="url(#orbitGrad)" stroke-width="10" stroke-linecap="round"
+        stroke-dasharray="${circumference}" stroke-dashoffset="${circumference}" transform="rotate(-90 110 110)">
+        <animate attributeName="stroke-dashoffset" from="${circumference}" to="${circumference*(1-pctOverall/100)}" dur="1.2s" fill="freeze" calcMode="spline" keySplines="0.22 1 0.36 1"/>
+      </circle>
+      <defs><linearGradient id="orbitGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#7C5CFC"/><stop offset="100%" stop-color="#22D3EE"/></linearGradient></defs>
+      ${dots}
+    </svg>
+    <div class="orbit-center-label"><div class="orbit-big">${pctOverall}%</div><div class="orbit-small">Yearly Collected</div></div>
+    <div class="orbit-legend">
+      <div class="legend-dot"><span style="background:#34D399"></span>90%+ collected</div>
+      <div class="legend-dot"><span style="background:#FBBF24"></span>50–89% collected</div>
+      <div class="legend-dot"><span style="background:#FB7185"></span>Below 50%</div>
+      <div class="legend-dot"><span style="background:var(--gray-status)"></span>Future month</div>
+    </div>
+  `;
+}
+function refreshChartsTheme(){ if(state.currentView==='dashboard') renderDashboard(); }
+
+/* ================================================================
+   CLASSES
+   ================================================================ */
+function renderClasses(){
+  const html = `
+  <div class="flex-between fade-in">
+    <div><h1 style="font-size:22px; font-weight:800;">Classes</h1><div class="section-sub">${db.classes.length} classes configured</div></div>
+    <button class="btn btn-primary" onclick="openClassModal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> New Class</button>
+  </div>
+  <div class="class-grid stagger" style="margin-top:20px;">
+    ${db.classes.map(c=>{
+      const count = db.students.filter(s=>s.classId===c.id).length;
+      return `
+      <div class="card class-card">
+        <div class="badge-count">${count}</div>
+        <div class="class-icon">${escapeHtml(c.name.slice(0,2))}</div>
+        <div class="class-name">${escapeHtml(c.name)}</div>
+        <div class="class-meta">${count} students · Fee ${fmtMoney(c.fee)}</div>
+        <div class="class-actions">
+          <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); state.studentFilterClass='${c.id}'; navigate('students')">View</button>
+          <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation(); openClassModal('${c.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deleteClass('${c.id}')">Delete</button>
+        </div>
+      </div>`;
+    }).join('') || '<div class="empty-state">No classes yet. Create your first class.</div>'}
+  </div>`;
+  document.getElementById('view-container').innerHTML = html;
+}
+function openClassModal(id){
+  const cls = id ? db.classes.find(c=>c.id===id) : null;
+  openModal(`
+    <div class="modal-head"><h3>${cls?'Edit Class':'Create New Class'}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="field"><label>Class Name</label><input type="text" id="cls-name" value="${cls?escapeHtml(cls.name):''}" placeholder="e.g. Class 9"></div>
+    <div class="grid2">
+      <div class="field"><label>Default Section</label><input type="text" id="cls-section" value="${cls?escapeHtml(cls.section):'A'}"></div>
+      <div class="field"><label>Default Monthly Fee</label><input type="number" id="cls-fee" value="${cls?cls.fee:2000}"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveClass('${cls?cls.id:''}')">Save Class</button>
+    </div>
+  `);
+}
+async function saveClass(id){
+  const name = document.getElementById('cls-name').value.trim();
+  const section = document.getElementById('cls-section').value.trim() || 'A';
+  const fee = Number(document.getElementById('cls-fee').value) || 0;
+  if(!name){ toast('Class name is required', 'error'); return; }
+  snapshotForUndo();
+  if(id){ const c = db.classes.find(x=>x.id===id); c.name=name; c.section=section; c.fee=fee; logActivity(`Updated class "${name}"`); }
+  else{ db.classes.push({id:uid('CLS'), name, section, fee, order:db.classes.length}); logActivity(`Created new class "${name}"`); }
+  saveDB(); closeModal(); toast('Class saved successfully', 'success'); renderClasses();
+}
+async function deleteClass(id){
+  const count = db.students.filter(s=>s.classId===id).length;
+  if(count>0){ toast(`Cannot delete — ${count} students are assigned to this class`, 'error'); return; }
+  if(!confirm('Delete this class permanently?')) return;
+  snapshotForUndo();
+  const cls = db.classes.find(c=>c.id===id);
+  db.classes = db.classes.filter(c=>c.id!==id);
+  logActivity(`Deleted class "${cls?.name}"`);
+  saveDB(); toast('Class deleted', 'success'); renderClasses();
+}
+
+/* ================================================================
+   STUDENTS
+   ================================================================ */
+function filteredStudents(){
+  let list = db.students.slice();
+  if(state.studentFilterClass!=='all') list = list.filter(s=>s.classId===state.studentFilterClass);
+  const q = state.searchQuery;
+  if(q){
+    list = list.filter(s=>{
+      const cls = db.classes.find(c=>c.id===s.classId);
+      return [s.name,s.fatherName,s.roll,s.phone,s.id,s.cnic,cls?.name,s.section].join(' ').toLowerCase().includes(q);
+    });
+  }
+  return list;
+}
+function renderStudents(){
+  const list = filteredStudents();
+  const html = `
+  <div class="flex-between fade-in">
+    <div><h1 style="font-size:22px; font-weight:800;">Students</h1><div class="section-sub">${list.length} of ${db.students.length} students</div></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <input type="file" id="csv-import" accept=".csv" style="display:none;" onchange="importCSV(this.files[0])">
+      <button class="btn btn-ghost" onclick="document.getElementById('csv-import').click()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg> Bulk Import</button>
+      <button class="btn btn-ghost" onclick="exportStudentsCSV()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg> Export CSV</button>
+      <button class="btn btn-primary" onclick="openStudentModal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> Add Student (N)</button>
+    </div>
+  </div>
+  <div class="pill-tabs" style="margin:16px 0;">
+    <button class="pill-tab ${state.studentFilterClass==='all'?'active':''}" onclick="state.studentFilterClass='all'; renderStudents()">All Classes</button>
+    ${db.classes.map(c=>`<button class="pill-tab ${state.studentFilterClass===c.id?'active':''}" onclick="state.studentFilterClass='${c.id}'; renderStudents()">${escapeHtml(c.name)}</button>`).join('')}
+  </div>
+  <div class="table-wrap card" style="padding:0;">
+    <table>
+      <thead><tr><th>Student</th><th>Class / Section</th><th>Roll</th><th>Phone</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        ${list.map(s=>{
+          const cls = db.classes.find(c=>c.id===s.classId);
+          const bal = studentBalance(s.id);
+          return `<tr class="row-clickable" onclick="openStudentProfile('${s.id}')">
+            <td>${s.photo?`<img class="mini-avatar" src="${s.photo}">`:`<span class="mini-avatar">${initials(s.name)}</span>`}${escapeHtml(s.name)}</td>
+            <td>${cls?escapeHtml(cls.name):'—'} / ${escapeHtml(s.section)}</td>
+            <td class="mono">#${s.roll}</td>
+            <td class="mono">${escapeHtml(s.phone)}</td>
+            <td class="mono" style="color:${bal>0?'var(--danger)':'var(--success)'}">${fmtMoney(bal)}</td>
+            <td><span class="badge badge-${s.status}">${s.status}</span></td>
+            <td onclick="event.stopPropagation()">
+              <button class="btn btn-ghost btn-sm" onclick="openStudentModal('${s.id}')">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteStudent('${s.id}')">Delete</button>
+            </td>
+          </tr>`;
+        }).join('') || `<tr><td colspan="7"><div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></svg><div>No students found</div></div></td></tr>`}
+      </tbody>
+    </table>
+  </div>`;
+  document.getElementById('view-container').innerHTML = html;
+}
+function studentBalance(studentId){
+  return db.feeRecords.filter(f=>f.studentId===studentId).reduce((a,f)=>a + Math.max(0,(f.amount+f.lateFee-f.discount) - f.paidAmount),0);
+}
+function openStudentModal(id){
+  const s = id ? db.students.find(x=>x.id===id) : null;
+  if(!db.classes.length){ toast('Create a class first before adding students', 'error'); return; }
+  openModal(`
+    <div class="modal-head"><h3>${s?'Edit Student':'Add New Student'}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="upload-drop" onclick="document.getElementById('photo-input').click()" id="photo-drop">
+      ${s&&s.photo?`<img src="${s.photo}" style="width:60px;height:60px;border-radius:14px;object-fit:cover;">`:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity:.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg><div style="font-size:12px; color:var(--text-3); margin-top:6px;">Upload student photo</div>'}
+      <input type="file" id="photo-input" accept="image/*" style="display:none;" onchange="previewPhoto(this)">
+    </div>
+    <div class="grid2" style="margin-top:14px;">
+      <div class="field"><label>Student Name *</label><input type="text" id="f-name" value="${s?escapeHtml(s.name):''}"></div>
+      <div class="field"><label>Roll Number</label><input type="text" id="f-roll" value="${s?s.roll:''}"></div>
+      <div class="field"><label>Father Name</label><input type="text" id="f-father" value="${s?escapeHtml(s.fatherName):''}"></div>
+      <div class="field"><label>Mother Name</label><input type="text" id="f-mother" value="${s?escapeHtml(s.motherName||''):''}"></div>
+      <div class="field"><label>Class *</label><select id="f-class">${db.classes.map(c=>`<option value="${c.id}" ${s&&s.classId===c.id?'selected':''}>${escapeHtml(c.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>Section</label><input type="text" id="f-section" value="${s?escapeHtml(s.section):'A'}"></div>
+      <div class="field"><label>Monthly Fee</label><input type="number" id="f-fee" value="${s?s.monthlyFee:2000}"></div>
+      <div class="field"><label>Admission Fee</label><input type="number" id="f-adm" value="${s?s.admissionFee:5000}"></div>
+      <div class="field"><label>Annual Charges</label><input type="number" id="f-annual" value="${s?s.annualCharges:3000}"></div>
+      <div class="field"><label>Discount</label><input type="number" id="f-discount" value="${s?s.discount:0}"></div>
+      <div class="field"><label>Scholarship</label><input type="number" id="f-scholarship" value="${s?s.scholarship:0}"></div>
+      <div class="field"><label>Status</label><select id="f-status"><option value="active" ${s&&s.status==='active'?'selected':''}>Active</option><option value="inactive" ${s&&s.status==='inactive'?'selected':''}>Inactive</option></select></div>
+      <div class="field"><label>Phone Number</label><input type="tel" id="f-phone" value="${s?escapeHtml(s.phone):''}"></div>
+      <div class="field"><label>Guardian Number</label><input type="tel" id="f-guardian" value="${s?escapeHtml(s.guardianNumber||''):''}"></div>
+      <div class="field"><label>CNIC / B-Form</label><input type="text" id="f-cnic" value="${s?escapeHtml(s.cnic||''):''}"></div>
+      <div class="field"><label>Admission Date</label><input type="date" id="f-admdate" value="${s?s.admissionDate:todayStr()}"></div>
+    </div>
+    <div class="field"><label>Address</label><input type="text" id="f-address" value="${s?escapeHtml(s.address||''):''}"></div>
+    <div class="field"><label>Notes</label><textarea id="f-notes" rows="2">${s?escapeHtml(s.notes||''):''}</textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveStudent('${s?s.id:''}')">Save Student</button>
+    </div>
+  `, true);
+}
+let pendingPhoto = null;
+function previewPhoto(input){
+  const file = input.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const canvas = document.createElement('canvas'); const size=120;
+      canvas.width=size; canvas.height=size;
+      const ctx = canvas.getContext('2d');
+      const scale = Math.max(size/img.width, size/img.height);
+      const w = img.width*scale, h = img.height*scale;
+      ctx.drawImage(img, (size-w)/2, (size-h)/2, w, h);
+      pendingPhoto = canvas.toDataURL('image/jpeg', 0.75);
+      document.getElementById('photo-drop').innerHTML = `<img src="${pendingPhoto}" style="width:60px;height:60px;border-radius:14px;object-fit:cover;"><input type="file" id="photo-input" accept="image/*" style="display:none;" onchange="previewPhoto(this)">`;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+async function saveStudent(id){
+  const name = document.getElementById('f-name').value.trim();
+  const classId = document.getElementById('f-class').value;
+  if(!name || !classId){ toast('Name and class are required', 'error'); return; }
+  const data = {
+    name, fatherName: document.getElementById('f-father').value.trim(), motherName: document.getElementById('f-mother').value.trim(),
+    classId, section: document.getElementById('f-section').value.trim()||'A', roll: document.getElementById('f-roll').value.trim(),
+    monthlyFee: Number(document.getElementById('f-fee').value)||0, admissionFee: Number(document.getElementById('f-adm').value)||0,
+    annualCharges: Number(document.getElementById('f-annual').value)||0, discount: Number(document.getElementById('f-discount').value)||0,
+    scholarship: Number(document.getElementById('f-scholarship').value)||0, status: document.getElementById('f-status').value,
+    phone: document.getElementById('f-phone').value.trim(), guardianNumber: document.getElementById('f-guardian').value.trim(),
+    cnic: document.getElementById('f-cnic').value.trim(), admissionDate: document.getElementById('f-admdate').value,
+    address: document.getElementById('f-address').value.trim(), notes: document.getElementById('f-notes').value.trim()
+  };
+  snapshotForUndo();
+  if(id){
+    const s = db.students.find(x=>x.id===id); Object.assign(s, data); if(pendingPhoto) s.photo = pendingPhoto;
+    logActivity(`Updated student "${name}"`);
+    pushNotification(`Student "${name}" information was modified and updated.`, 'warning');
+  }else{
+    const newId = uid('STU');
+    db.students.push({id:newId, photo:pendingPhoto, ...data});
+    logActivity(`Added new student "${name}"`);
+    ensureFeeRecordsForStudent(newId);
+    pushNotification(`New Admission Registered: ${name} (Roll: #${data.roll || 'N/A'})`, 'success');
+  }
+  pendingPhoto = null;
+  saveDB(); closeModal(); toast('Student saved successfully', 'success');
+  render();
+}
+function ensureFeeRecordsForStudent(studentId){
+  const s = db.students.find(x=>x.id===studentId); if(!s) return;
+  const now = new Date(); const y = now.getFullYear();
+  for(let m=0;m<=now.getMonth();m++){
+    if(!db.feeRecords.find(f=>f.studentId===studentId && f.year===y && f.month===m)){
+      db.feeRecords.push({id:uid('FEE'), studentId, year:y, month:m, amount:s.monthlyFee, status:'unpaid', paidAmount:0, lateFee:0, discount:0, paymentDate:null, receiptNo:null, notes:''});
+    }
+  }
+}
+async function deleteStudent(id){
+  const s = db.students.find(x=>x.id===id);
+  if(!confirm(`Delete student "${s?.name}"? This will remove all fee records too.`)) return;
+  snapshotForUndo();
+  db.students = db.students.filter(x=>x.id!==id);
+  db.feeRecords = db.feeRecords.filter(f=>f.studentId!==id);
+  logActivity(`Deleted student "${s?.name}"`);
+  saveDB(); toast('Student deleted', 'success'); render();
+}
+function exportStudentsCSV(){
+  const headers = ['ID','Name','Father Name','Class','Section','Roll','Monthly Fee','Phone','CNIC','Status'];
+  const rows = filteredStudents().map(s=>{
+    const cls = db.classes.find(c=>c.id===s.classId);
+    return [s.id,s.name,s.fatherName,cls?.name||'',s.section,s.roll,s.monthlyFee,s.phone,s.cnic,s.status];
+  });
+  downloadCSV('students_export.csv', headers, rows);
+  toast('Students exported to CSV', 'success');
+}
+function downloadCSV(filename, headers, rows){
+  const csv = [headers.join(','), ...rows.map(r=>r.map(v=>`"${(v??'').toString().replace(/"/g,'""')}"`).join(','))].join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+}
+function importCSV(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = async e=>{
+    const lines = e.target.result.split(/\r?\n/).filter(l=>l.trim());
+    lines.shift(); // header
+    let added=0;
+    snapshotForUndo();
+    lines.forEach(line=>{
+      const parts = line.split(',').map(p=>p.replace(/^"|"$/g,'').trim());
+      const [name, fatherName, className, section, roll, fee, phone] = parts;
+      if(!name) return;
+      let cls = db.classes.find(c=>c.name.toLowerCase()===((className||'').toLowerCase()));
+      if(!cls){ cls = db.classes[0]; }
+      const newId = uid('STU');
+      db.students.push({id:newId, name, fatherName:fatherName||'', motherName:'', classId:cls.id, section:section||'A', roll:roll||'', monthlyFee:Number(fee)||cls.fee, admissionFee:5000, annualCharges:3000, discount:0, scholarship:0, phone:phone||'', guardianNumber:'', cnic:'', address:'', admissionDate:todayStr(), photo:null, status:'active', notes:''});
+      ensureFeeRecordsForStudent(newId);
+      added++;
+    });
+    logActivity(`Bulk imported ${added} students`);
+    saveDB(); toast(`Imported ${added} students`, 'success'); render();
+  };
+  reader.readAsText(file);
+}
+
+/* ================================================================
+   STUDENT PROFILE
+   ================================================================ */
+function openStudentProfile(id){ state.selectedStudentId = id; navigate('studentProfile'); }
+function renderStudentProfile(){
+  const s = db.students.find(x=>x.id===state.selectedStudentId);
+  if(!s){ navigate('students'); return; }
+  const cls = db.classes.find(c=>c.id===s.classId);
+  const records = db.feeRecords.filter(f=>f.studentId===s.id).sort((a,b)=> b.year-a.year || b.month-a.month);
+  const balance = studentBalance(s.id);
+  const qrPattern = generateQrPattern(s.id);
+  const html = `
+  <button class="btn btn-ghost btn-sm" onclick="navigate('students')" style="margin-bottom:16px;">← Back to Students</button>
+  <div class="card fade-in">
+    <div class="profile-header">
+      ${s.photo?`<img class="profile-photo" src="${s.photo}">`:`<div class="profile-photo">${initials(s.name)}</div>`}
+      <div style="flex:1;">
+        <h1 style="font-size:21px; font-weight:800;">${escapeHtml(s.name)}</h1>
+        <div class="section-sub">${cls?escapeHtml(cls.name):'—'} · Section ${escapeHtml(s.section)} · Roll #${escapeHtml(s.roll)} · <span class="mono">${s.id}</span></div>
+        <div style="margin-top:8px;"><span class="badge badge-${s.status}">${s.status}</span></div>
+      </div>
+      <div class="qr-box" id="qr-canvas-holder"></div>
+    </div>
+    <div class="kv-grid">
+      <div class="kv-item"><div class="kv-label">Father Name</div><div class="kv-value">${escapeHtml(s.fatherName||'—')}</div></div>
+      <div class="kv-item"><div class="kv-label">Mother Name</div><div class="kv-value">${escapeHtml(s.motherName||'—')}</div></div>
+      <div class="kv-item"><div class="kv-label">Phone</div><div class="kv-value mono">${escapeHtml(s.phone||'—')}</div></div>
+      <div class="kv-item"><div class="kv-label">Guardian Number</div><div class="kv-value mono">${escapeHtml(s.guardianNumber||'—')}</div></div>
+      <div class="kv-item"><div class="kv-label">CNIC</div><div class="kv-value mono">${escapeHtml(s.cnic||'—')}</div></div>
+      <div class="kv-item"><div class="kv-label">Admission Date</div><div class="kv-value">${fmtDate(s.admissionDate)}</div></div>
+      <div class="kv-item"><div class="kv-label">Address</div><div class="kv-value">${escapeHtml(s.address||'—')}</div></div>
+      <div class="kv-item"><div class="kv-label">Monthly Fee</div><div class="kv-value">${fmtMoney(s.monthlyFee)}</div></div>
+      <div class="kv-item"><div class="kv-label">Discount</div><div class="kv-value">${fmtMoney(s.discount)}</div></div>
+      <div class="kv-item"><div class="kv-label">Scholarship</div><div class="kv-value">${fmtMoney(s.scholarship)}</div></div>
+      <div class="kv-item"><div class="kv-label">Outstanding Balance</div><div class="kv-value" style="color:${balance>0?'var(--danger)':'var(--success)'}">${fmtMoney(balance)}</div></div>
+      <div class="kv-item"><div class="kv-label">Notes</div><div class="kv-value">${escapeHtml(s.notes||'—')}</div></div>
+    </div>
+  </div>
+
+  <div class="panel-grid" style="margin-top:18px;">
+    <div class="card slide-up">
+      <h3 style="font-size:15px; font-weight:700; margin-bottom:12px;">Payment Timeline</h3>
+      <div style="max-height:340px; overflow-y:auto;">
+        ${records.map(f=>`
+          <div class="activity-item">
+            <div class="activity-icon" style="background:${f.status==='paid'?'rgba(52,211,153,.15)':f.status==='partial'?'rgba(251,191,36,.15)':'rgba(251,113,133,.15)'}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="${f.status==='paid'?'#34D399':f.status==='partial'?'#FBBF24':'#FB7185'}" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            </div>
+            <div style="flex:1;">
+              <div class="flex-between"><span style="font-weight:600; font-size:13.3px;">${MONTHS[f.month]} ${f.year}</span><span class="badge badge-${f.status}">${f.status}</span></div>
+              <div class="text-muted" style="font-size:12px; margin-top:2px;">${fmtMoney(f.paidAmount)} of ${fmtMoney(f.amount)} ${f.paymentDate?'· '+fmtDate(f.paymentDate):''} ${f.receiptNo?'· '+f.receiptNo:''}</div>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="openPaymentModal('${s.id}', ${f.year}, ${f.month})">Manage</button>
+          </div>`).join('') || '<div class="empty-state">No fee records yet</div>'}
+      </div>
+    </div>
+    <div class="card slide-up">
+      <h3 style="font-size:15px; font-weight:700; margin-bottom:12px;">This Year — Monthly Grid</h3>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        ${MONTHS.map((mn,i)=>{
+          const rec = records.find(r=>r.month===i && r.year===new Date().getFullYear());
+          const cls2 = rec ? (rec.status==='paid'?'mc-paid':rec.status==='partial'?'mc-partial':'mc-unpaid') : 'mc-future';
+          return `<div class="month-cell ${cls2}" title="${mn}" onclick="openPaymentModal('${s.id}', ${new Date().getFullYear()}, ${i})">${MONTHS_SHORT[i]}</div>`;
+        }).join('')}
+      </div>
+      <h3 style="font-size:15px; font-weight:700; margin:22px 0 10px;">Attendance <span class="text-muted" style="font-weight:400; font-size:11.5px;">(coming soon)</span></h3>
+      <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+      <h3 style="font-size:15px; font-weight:700; margin:22px 0 10px;">Performance <span class="text-muted" style="font-weight:400; font-size:11.5px;">(coming soon)</span></h3>
+      <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+    </div>
+  </div>`;
+  document.getElementById('view-container').innerHTML = html;
+  const holder = document.getElementById('qr-canvas-holder');
+  if(holder) holder.innerHTML = qrPattern;
+}
+function generateQrPattern(seed){
+  let h = 0; for(let i=0;i<seed.length;i++) h = (h*31 + seed.charCodeAt(i)) >>> 0;
+  const cells = 8; let rects='';
+  for(let y=0;y<cells;y++){ for(let x=0;x<cells;x++){
+    h = (h*1103515245 + 12345) >>> 0;
+    if((h>>16)%2===0 || (x<2&&y<2)||(x>cells-3&&y<2)||(x<2&&y>cells-3)){
+      rects += `<rect x="${x*12}" y="${y*12}" width="11" height="11" fill="var(--text-1)"/>`;
+    }
+  }}
+  return `<svg viewBox="0 0 96 96" width="96" height="96" style="background:#fff; border-radius:12px; padding:0;"><g transform="translate(4,4) scale(0.85)">${rects}</g></svg>`;
+}
+
+/* ================================================================
+   MONTHLY FEES
+   ================================================================ */
+window.openPaymentModal = function(studentId, year, month) {
+  if (!db || !db.students) return;
+  const s = db.students.find(x => x.id === studentId); 
+  if (!s) return;
+  const cls = db.classes.find(c => c.id === s.classId);
+  const outBal = typeof studentBalance === 'function' ? studentBalance(studentId) : 0;
+  
+  let rec = db.feeRecords.find(f => f.studentId === studentId && f.year === year && f.month === month);
+  if (!rec) { 
+    rec = {
+      id: uid('FEE'), 
+      studentId, 
+      year, 
+      month, 
+      amount: s.monthlyFee, 
+      status: 'unpaid', 
+      paidAmount: 0, 
+      lateFee: 0, 
+      discount: 0, 
+      paymentDate: todayStr(), 
+      receiptNo: 'RC-' + Math.floor(10000 + Math.random() * 89999), 
+      paymentMethod: 'Cash', 
+      notes: ''
+    }; 
+    db.feeRecords.push(rec); 
+  }
+
+  const calcRemaining = () => {
+    const amt = Number(document.getElementById('p-amount')?.value)||0;
+    const pd = Number(document.getElementById('p-paid')?.value)||0;
+    const rem = Math.max(0, amt - pd);
+    const remEl = document.getElementById('p-remaining-disp');
+    if(remEl) remEl.textContent = fmtMoney(rem);
+  };
+
+  const modalHtml = `
+    <div class="modal-head"><h3>Student Fee Management</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="kv-grid" style="margin-top:0; margin-bottom:18px;">
+      <div class="kv-item"><div class="kv-label">Student Name</div><div class="kv-value">${escapeHtml(s.name)}</div></div>
+      <div class="kv-item"><div class="kv-label">Roll Number</div><div class="kv-value mono">#${escapeHtml(s.roll)}</div></div>
+      <div class="kv-item"><div class="kv-label">Class</div><div class="kv-value">${cls ? escapeHtml(cls.name) : '—'}</div></div>
+      <div class="kv-item"><div class="kv-label">Section</div><div class="kv-value">${escapeHtml(s.section)}</div></div>
+      <div class="kv-item"><div class="kv-label">Monthly Fee</div><div class="kv-value mono">${fmtMoney(s.monthlyFee)}</div></div>
+      <div class="kv-item"><div class="kv-label">Outstanding Balance</div><div class="kv-value mono" style="color:var(--danger);">${fmtMoney(outBal)}</div></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Month</label><input type="text" disabled value="${MONTHS[month]}"></div>
+      <div class="field"><label>Year</label><input type="text" disabled value="${year}"></div>
+    </div>
+    <div class="field">
+      <label>Fee Status</label>
+      <div style="display:flex; gap:16px; margin-top:6px; font-size:13.5px;">
+        <label class="checkbox-row" style="margin:0;"><input type="radio" name="p-status-radio" value="paid" ${rec.status==='paid'?'checked':''} onclick="const p = document.getElementById('p-paid'); if(p) p.value=${s.monthlyFee}; calcRemaining();"> Paid</label>
+        <label class="checkbox-row" style="margin:0;"><input type="radio" name="p-status-radio" value="partial" ${rec.status==='partial'?'checked':''}> Partial</label>
+        <label class="checkbox-row" style="margin:0;"><input type="radio" name="p-status-radio" value="unpaid" ${rec.status==='unpaid'?'checked':''} onclick="const p = document.getElementById('p-paid'); if(p) p.value=0; calcRemaining();"> Unpaid</label>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Monthly Fee Amount</label><input type="number" id="p-amount" value="${rec.amount}" oninput="calcRemaining()"></div>
+      <div class="field"><label>Amount Paid</label><input type="number" id="p-paid" value="${rec.paidAmount}" oninput="calcRemaining()"></div>
+    </div>
+    <div class="card" style="padding:12px; margin-bottom:14px; background:var(--input-bg);">
+      <div class="flex-between"><span class="text-muted" style="font-size:12.5px;">Remaining Balance (Auto)</span><span class="mono" id="p-remaining-disp" style="font-weight:700; color:var(--warning);">${fmtMoney(Math.max(0, rec.amount - rec.paidAmount))}</span></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Payment Date</label><input type="date" id="p-date" value="${rec.paymentDate||todayStr()}"></div>
+      <div class="field"><label>Payment Method</label><select id="p-method">
+        <option value="Cash" ${rec.paymentMethod==='Cash'?'selected':''}>Cash</option>
+        <option value="Bank Transfer" ${rec.paymentMethod==='Bank Transfer'?'selected':''}>Bank Transfer</option>
+        <option value="JazzCash" ${rec.paymentMethod==='JazzCash'?'selected':''}>JazzCash</option>
+        <option value="EasyPaisa" ${rec.paymentMethod==='EasyPaisa'?'selected':''}>EasyPaisa</option>
+        <option value="Other" ${rec.paymentMethod==='Other'?'selected':''}>Other</option>
+      </select></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Receipt Number</label><input type="text" id="p-receipt" value="${rec.receiptNo||''}"></div>
+      <div class="field"><label>Remarks / Notes</label><input type="text" id="p-notes" value="${escapeHtml(rec.notes||'')}"></div>
+    </div>
+    <div class="modal-actions" style="flex-wrap:wrap;">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="savePayment('${rec.id}')">Save Payment</button>
+    </div>
+  `;
+  openModal(modalHtml, true);
+};
+
+window.renderMonthlyFees = function() {
+  const year = state.selectedYear;
+  let list = db.students.slice();
+  if(state.monthlyFilterClass !== 'all') list = list.filter(s => s.classId === state.monthlyFilterClass);
+  const html = `
+  <div class="flex-between fade-in">
+    <div><h1 style="font-size:22px; font-weight:800;">Monthly Fee Tracker</h1><div class="section-sub">Click any student row or month cell to record a payment</div></div>
+    <div style="display:flex; gap:10px;">
+      <select id="year-select" style="width:110px;" onchange="state.selectedYear=Number(this.value); renderMonthlyFees()">
+        ${[year-1, year, year+1].map(y => `<option value="${y}" ${y===year?'selected':''}>${y}</option>`).join('')}
+      </select>
+      <select id="class-filter" style="width:150px;" onchange="state.monthlyFilterClass=this.value; renderMonthlyFees()">
+        <option value="all">All Classes</option>
+        ${db.classes.map(c => `<option value="${c.id}" ${state.monthlyFilterClass===c.id?'selected':''}>${escapeHtml(c.name)}</option>`).join('')}
+      </select>
+    </div>
+  </div>
+  <div style="display:flex; gap:14px; margin:14px 0; flex-wrap:wrap; font-size:12px; color:var(--text-2);">
+    <div class="legend-dot"><span style="background:var(--success)"></span>Paid</div>
+    <div class="legend-dot"><span style="background:var(--warning)"></span>Partial</div>
+    <div class="legend-dot"><span style="background:var(--danger)"></span>Unpaid</div>
+    <div class="legend-dot"><span style="background:transparent; border:1.5px dashed var(--panel-border);"></span>Future</div>
+  </div>
+  <div class="table-wrap card" style="padding:0;">
+    <table class="month-grid-table">
+      <thead><tr><th style="text-align:left;">Student</th><th style="text-align:left;">Class</th>${MONTHS_SHORT.map(m => `<th>${m}</th>`).join('')}</tr></thead>
+      <tbody>
+        ${list.map(s => {
+          const cls = db.classes.find(c => c.id === s.classId);
+          return `<tr>
+            <td style="text-align:left;" class="row-clickable" onclick="openPaymentModal('${s.id}', ${year}, 0)"><span class="mini-avatar">${initials(s.name)}</span>${escapeHtml(s.name)}</td>
+            <td style="text-align:left;">${cls ? escapeHtml(cls.name) : '—'}</td>
+            ${MONTHS.map((mn, i) => {
+              const now = new Date();
+              const isFuture = year > now.getFullYear() || (year === now.getFullYear() && i > now.getMonth());
+              const rec = db.feeRecords.find(f => f.studentId === s.id && f.year === year && f.month === i);
+              let cls2 = 'mc-future', label = '—';
+              if(!isFuture){ cls2 = rec ? (rec.status==='paid'?'mc-paid':rec.status==='partial'?'mc-partial':'mc-unpaid') : 'mc-unpaid'; label = rec ? rec.status[0].toUpperCase() : 'U'; }
+              return `<td><div class="month-cell ${cls2}" onclick="event.stopPropagation(); openPaymentModal('${s.id}', ${year}, ${i})">${isFuture?'':label}</div></td>`;
+            }).join('')}
+          </tr>`;
+        }).join('') || `<tr><td colspan="14"><div class="empty-state">No students to display</div></td></tr>`}
+      </tbody>
+    </table>
+  </div>`;
+  document.getElementById('view-container').innerHTML = html;
+};
+  
+async function savePayment(recId){
+  const rec = db.feeRecords.find(f => f.id === recId); if(!rec) return;
+  snapshotForUndo();
+  rec.amount = Number(document.getElementById('p-amount')?.value)||0;
+  rec.paidAmount = Number(document.getElementById('p-paid')?.value)||0;
+  rec.paymentDate = document.getElementById('p-date')?.value || todayStr();
+  rec.paymentMethod = document.getElementById('p-method')?.value || 'Cash';
+  rec.receiptNo = document.getElementById('p-receipt')?.value.trim() || 'RC-'+Math.floor(10000+Math.random()*89999);
+  rec.notes = document.getElementById('p-notes')?.value.trim() || '';
+  
+  const radio = document.querySelector('input[name="p-status-radio"]:checked');
+  if(radio) {
+    rec.status = radio.value;
+  } else {
+    if(rec.paidAmount <= 0) rec.status = 'unpaid';
+    else if(rec.paidAmount >= rec.amount) rec.status = 'paid';
+    else rec.status = 'partial';
+  }
+
+  const s = db.students.find(x => x.id === rec.studentId);
+  logActivity(`Recorded ${rec.status} payment of ${fmtMoney(rec.paidAmount)} for ${s?.name} — ${MONTHS[rec.month]} ${rec.year}`);
+  pushNotification(`Fee Updated: ${s?.name} paid ${fmtMoney(rec.paidAmount)} for ${MONTHS[rec.month]} ${rec.year} via ${rec.paymentMethod} [Status: ${rec.status.toUpperCase()}]`, 'success');
+  
+  saveDB(); closeModal(); toast('Payment saved successfully', 'success');
+  render();
+}
+
+function printReceipt(recId){
+  const rec = db.feeRecords.find(f=>f.id===recId); const s = db.students.find(x=>x.id===rec.studentId);
+  const cls = db.classes.find(c=>c.id===s.classId);
+  const st = db.settings;
+  const w = window.open('', '_blank');
+  w.document.write(`
+    <html><head><title>Receipt - ${escapeHtml(s.name)}</title>
+    <style>
+      body{font-family:'Segoe UI',Arial,sans-serif; padding:40px; color:#1a1a2e; position:relative;}
+      .wm{position:fixed; top:40%; left:15%; font-size:80px; color:rgba(124,92,252,.06); transform:rotate(-25deg); font-weight:800; z-index:0;}
+      .head{display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #7C5CFC; padding-bottom:16px; margin-bottom:24px;}
+      h1{margin:0; font-size:22px;} .muted{color:#777; font-size:12.5px;}
+      table{width:100%; border-collapse:collapse; margin-top:20px;} td,th{padding:10px; border-bottom:1px solid #eee; text-align:left; font-size:13.5px;}
+      .total{font-size:18px; font-weight:800; color:#7C5CFC;}
+      .sign{margin-top:60px; display:flex; justify-content:space-between;}
+      .footer{margin-top:40px; font-size:11.5px; color:#999; text-align:center;}
+    </style></head><body>
+    ${st.watermark?`<div class="wm">${escapeHtml(st.instituteName)}</div>`:''}
+    <div class="head"><div><h1>${escapeHtml(st.instituteName)}</h1><div class="muted">${escapeHtml(st.address||'')}<br>${escapeHtml(st.phone||'')} · ${escapeHtml(st.email||'')}</div></div>
+    <div style="text-align:right;"><div class="muted">Receipt No.</div><div style="font-weight:700;">${rec.receiptNo||'—'}</div><div class="muted" style="margin-top:6px;">${fmtDate(rec.paymentDate)}</div></div></div>
+    <table>
+      <tr><th>Student</th><td>${escapeHtml(s.name)}</td><th>Class</th><td>${cls?escapeHtml(cls.name):''} / ${escapeHtml(s.section)}</td></tr>
+      <tr><th>Father Name</th><td>${escapeHtml(s.fatherName||'')}</td><th>Roll No.</th><td>${escapeHtml(s.roll)}</td></tr>
+      <tr><th>Month</th><td>${MONTHS[rec.month]} ${rec.year}</td><th>Status</th><td>${rec.status.toUpperCase()}</td></tr>
+      <tr><th>Fee Amount</th><td>${fmtMoney(rec.amount)}</td><th>Method</th><td>${escapeHtml(rec.paymentMethod||'Cash')}</td></tr>
+      <tr><th>Discount</th><td>${fmtMoney(rec.discount)}</td><th class="total">Paid Amount</th><td class="total">${fmtMoney(rec.paidAmount)}</td></tr>
+    </table>
+    <div class="sign"><div>${escapeHtml(st.receiptFooter||'')}</div><div style="text-align:center;">_______________<br>${escapeHtml(st.signature||'')}</div></div>
+    <div class="footer">Generated by FeeFlow Pro · Session ${escapeHtml(st.session||'')}</div>
+    </body></html>`);
+  w.document.close(); setTimeout(()=>w.print(), 300);
+}
+
+function whatsappReceipt(recId){
+  const rec = db.feeRecords.find(f=>f.id===recId); const s = db.students.find(x=>x.id===rec.studentId);
+  const msg = `Fee Receipt — ${db.settings.instituteName}\nStudent: ${s.name}\nMonth: ${MONTHS[rec.month]} ${rec.year}\nAmount Paid: ${fmtMoney(rec.paidAmount)}\nStatus: ${rec.status.toUpperCase()}\nReceipt No: ${rec.receiptNo||'—'}\nThank you!`;
+  const phone = (s.guardianNumber||s.phone||'').replace(/\D/g,'');
+  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
+}
+
+/* ================================================================
+   REPORTS
+   ================================================================ */
+function renderReports(){
+  const html = `
+  <div class="flex-between fade-in">
+    <div><h1 style="font-size:22px; font-weight:800;">Reports</h1><div class="section-sub">Analyze collection performance across time and classes</div></div>
+  </div>
+  <div class="pill-tabs" style="margin:16px 0;">
+    ${['daily','weekly','monthly','yearly','classwise','pending'].map(t=>`<button class="pill-tab ${state.reportType===t?'active':''}" onclick="state.reportType='${t}'; renderReports()">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}
+  </div>
+  <div class="card">
+    <div class="flex-between">
+      <h3 style="font-size:15px; font-weight:700;">${state.reportType[0].toUpperCase()+state.reportType.slice(1)} Report</h3>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-ghost btn-sm" onclick="exportReportCSV()">Export CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="window.print()">Print / PDF</button>
+      </div>
+    </div>
+    <div id="report-body" style="margin-top:16px;"></div>
+  </div>`;
+  document.getElementById('view-container').innerHTML = html;
+  renderReportBody();
+}
+function renderReportBody(){
+  const body = document.getElementById('report-body');
+  const now = new Date();
+  let rows=[], headers=[];
+  if(state.reportType==='pending'){
+    headers = ['Student','Class','Month','Due','Paid','Balance'];
+    db.feeRecords.filter(f=>f.status!=='paid' && f.year===now.getFullYear() && f.month<=now.getMonth()).forEach(f=>{
+      const s = db.students.find(x=>x.id===f.studentId); if(!s) return;
+      const cls = db.classes.find(c=>c.id===s.classId);
+      rows.push([s.name, cls?.name||'', MONTHS[f.month], f.amount, f.paidAmount, f.amount-f.paidAmount]);
+    });
+  }else if(state.reportType==='classwise'){
+    headers = ['Class','Students','Total Due','Total Collected','Collection %'];
+    db.classes.forEach(c=>{
+      const studentIds = db.students.filter(s=>s.classId===c.id).map(s=>s.id);
+      const recs = db.feeRecords.filter(f=>studentIds.includes(f.studentId));
+      const due = recs.reduce((a,f)=>a+f.amount,0), collected = recs.reduce((a,f)=>a+f.paidAmount,0);
+      rows.push([c.name, studentIds.length, due, collected, due>0?Math.round(collected/due*100)+'%':'—']);
+    });
+  }else if(state.reportType==='yearly'){
+    headers=['Year','Total Due','Total Collected','Outstanding'];
+    const years = [...new Set(db.feeRecords.map(f=>f.year))];
+    years.forEach(y=>{ const recs = db.feeRecords.filter(f=>f.year===y); const due=recs.reduce((a,f)=>a+f.amount,0), col=recs.reduce((a,f)=>a+f.paidAmount,0); rows.push([y,due,col,due-col]); });
+  }else if(state.reportType==='monthly'){
+    headers=['Month','Total Due','Total Collected','Outstanding'];
+    MONTHS.forEach((mn,i)=>{ const recs=db.feeRecords.filter(f=>f.year===now.getFullYear() && f.month===i); const due=recs.reduce((a,f)=>a+f.amount,0), col=recs.reduce((a,f)=>a+f.paidAmount,0); rows.push([mn,due,col,due-col]); });
+  }else if(state.reportType==='weekly'){
+    headers=['Week','Collected'];
+    for(let w=1;w<=4;w++){ const collected = db.feeRecords.filter(f=>f.paymentDate && new Date(f.paymentDate).getMonth()===now.getMonth() && Math.ceil(new Date(f.paymentDate).getDate()/7)===w).reduce((a,f)=>a+f.paidAmount,0); rows.push(['Week '+w, collected]); }
+  }else if(state.reportType==='daily'){
+    headers=['Date','Collected'];
+    const map={};
+    db.feeRecords.filter(f=>f.paymentDate).forEach(f=>{ map[f.paymentDate]=(map[f.paymentDate]||0)+f.paidAmount; });
+    Object.entries(map).sort((a,b)=>new Date(b[0])-new Date(a[0])).slice(0,20).forEach(([d,v])=>rows.push([fmtDate(d), v]));
+  }
+  body.innerHTML = `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i>0?'mono':''}">${typeof c==='number'?fmtMoney(c):escapeHtml(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${headers.length}"><div class="empty-state">No data for this report</div></td></tr>`}</tbody></table></div>`;
+  window._lastReport = {headers, rows};
+}
+function exportReportCSV(){
+  const {headers, rows} = window._lastReport || {headers:[],rows:[]};
+  downloadCSV(`${state.reportType}_report.csv`, headers, rows);
+  toast('Report exported to CSV', 'success');
+}
+
+/* ================================================================
+   NOTIFICATIONS (Clean Event-Driven Architecture)
+   ================================================================ */
+function updateNotifBadge(){
+  if(!db || !db.notifications) return;
+  const n = db.notifications.length;
+  const badge = document.getElementById('notif-count'); if(badge) badge.textContent = n;
+  const dot = document.getElementById('notif-dot'); if(dot) dot.style.display = n>0 ? 'block':'none';
+}
+function renderNotifications(){
+  const notifs = db.notifications || [];
+  const html = `
+  <div class="fade-in"><h1 style="font-size:22px; font-weight:800;">Notifications</h1><div class="section-sub">${notifs.length} real-time pipeline events triggered</div></div>
+  <div class="card" style="margin-top:18px;">
+    ${notifs.map(n=>`
+      <div class="notif-item">
+        <div class="notif-dot" style="background:${n.type==='success'?'var(--success)':n.type==='warning'?'var(--warning)':'var(--accent-b)'}"></div>
+        <div style="flex:1;">
+          <div style="font-size:13.5px;">${escapeHtml(n.text)}</div>
+          <div class="text-muted" style="font-size:11px; margin-top:3px;">${new Date(n.ts).toLocaleTimeString()} · ${new Date(n.ts).toLocaleDateString()}</div>
+        </div>
+        <button class="close-x btn-sm" style="width:24px; height:24px; font-size:10px;" onclick="dismissSingleNotif('${n.id}')">✕</button>
+      </div>`).join('') || '<div class="empty-state">🎉 No new student updates, admissions, or payments processed yet.</div>'}
+  </div>
+  ${notifs.length > 0 ? `<button class="btn btn-danger btn-sm" style="margin-top:14px;" onclick="clearAllNotifs()">Clear Notification Logs</button>` : ''}`;
+  document.getElementById('view-container').innerHTML = html;
+}
+function dismissSingleNotif(id) {
+  db.notifications = db.notifications.filter(n => n.id !== id);
+  saveDB(); renderNotifications();
+}
+function clearAllNotifs() {
+  db.notifications = [];
+  saveDB(); renderNotifications();
+}
+
+/* ================================================================
+   SETTINGS
+   ================================================================ */
+function renderSettings(){
+  const st = db.settings;
+  const html = `
+  <div class="fade-in"><h1 style="font-size:22px; font-weight:800;">Settings</h1><div class="section-sub">Configure your institute profile and preferences</div></div>
+  <div class="panel-grid" style="margin-top:18px;">
+    <div class="card slide-up">
+      <h3 style="font-size:15px; font-weight:700; margin-bottom:16px;">Institute Profile</h3>
+      <div class="field"><label>Institute Name</label><input type="text" id="s-name" value="${escapeHtml(st.instituteName)}"></div>
+      <div class="field"><label>Address</label><input type="text" id="s-address" value="${escapeHtml(st.address||'')}"></div>
+      <div class="grid2">
+        <div class="field"><label>Phone</label><input type="text" id="s-phone" value="${escapeHtml(st.phone||'')}"></div>
+        <div class="field"><label>Email</label><input type="email" id="s-email" value="${escapeHtml(st.email||'')}"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Website</label><input type="text" id="s-website" value="${escapeHtml(st.website||'')}"></div>
+        <div class="field"><label>Currency Symbol</label><input type="text" id="s-currency" value="${escapeHtml(st.currency)}"></div>
+      </div>
+      <div class="field"><label>Academic Session</label><input type="text" id="s-session" value="${escapeHtml(st.session||'')}"></div>
+      <button class="btn btn-primary" onclick="saveSettings()" style="margin-top:6px;">Save Settings</button>
+    </div>
+    <div class="card slide-up">
+      <h3 style="font-size:15px; font-weight:700; margin-bottom:16px;">Receipt & Preferences</h3>
+      <div class="field"><label>Receipt Footer Text</label><textarea id="s-footer" rows="2">${escapeHtml(st.receiptFooter||'')}</textarea></div>
+      <div class="field"><label>Signatory Name</label><input type="text" id="s-signature" value="${escapeHtml(st.signature||'')}"></div>
+      <div class="flex-between" style="padding:12px 0;">
+        <div><div style="font-weight:600; font-size:13.5px;">Show Watermark on Receipts</div><div class="text-muted" style="font-size:11.5px;">Adds institute name as background watermark</div></div>
+        <div class="toggle-switch ${st.watermark?'on':''}" onclick="this.classList.toggle('on')" id="watermark-toggle"><div class="toggle-knob"></div></div>
+      </div>
+      <div class="flex-between" style="padding:12px 0; border-top:1px solid var(--divider);">
+        <div><div style="font-weight:600; font-size:13.5px;">Appearance</div><div class="text-muted" style="font-size:11.5px;">Switch between light and dark mode</div></div>
+        <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">Toggle Theme</button>
+      </div>
+      <div class="flex-between" style="padding:12px 0; border-top:1px solid var(--divider);">
+        <div><div style="font-weight:600; font-size:13.5px;">Backup Database</div><div class="text-muted" style="font-size:11.5px;">Download a full JSON backup</div></div>
+        <button class="btn btn-ghost btn-sm" onclick="backupDB()">Download</button>
+      </div>
+      <div class="flex-between" style="padding:12px 0; border-top:1px solid var(--divider);">
+        <div><div style="font-weight:600; font-size:13.5px;">Restore Database</div><div class="text-muted" style="font-size:11.5px;">Upload a previous backup file</div></div>
+        <input type="file" id="restore-input" accept=".json" style="display:none;" onchange="restoreDB(this.files[0])">
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('restore-input').click()">Restore</button>
+      </div>
+      <div class="flex-between" style="padding:12px 0; border-top:1px solid var(--divider);">
+        <div><div style="font-weight:600; font-size:13.5px;">Change Your Password</div></div>
+        <button class="btn btn-ghost btn-sm" onclick="openPasswordModal()">Change</button>
+      </div>
+    </div>
+  </div>
+  <div class="card slide-up" style="margin-top:18px;">
+    <h3 style="font-size:15px; font-weight:700; margin-bottom:6px;">Keyboard Shortcuts</h3>
+    <div class="kv-grid">
+      <div class="kv-item"><div class="kv-label">Focus Search</div><div class="kv-value mono">/</div></div>
+      <div class="kv-item"><div class="kv-label">Add Student</div><div class="kv-value mono">N</div></div>
+      <div class="kv-item"><div class="kv-label">Close Modal</div><div class="kv-value mono">Esc</div></div>
+    </div>
+  </div>
+  ${isSuperAdmin() ? renderAdminPanelHtml() : ''}`;
+  document.getElementById('view-container').innerHTML = html;
+  if(isSuperAdmin()) renderUsersTable();
+}
+
+/* ================================================================
+   ADMIN CONTROL PANEL (visible only to the super-admin account)
+   ================================================================ */
+function renderAdminPanelHtml(){
+  const site = loadSiteSettings();
+  return `
+  <div class="fade-in" style="margin-top:30px;"><h1 style="font-size:20px; font-weight:800;">Admin Control Panel</h1><div class="section-sub">Platform branding &amp; user management — visible only to administrators</div></div>
+  <div class="panel-grid" style="margin-top:18px;">
+    <div class="card slide-up">
+      <h3 style="font-size:15px; font-weight:700; margin-bottom:16px;">Website Branding</h3>
+      <div class="field"><label>Website Name</label><input type="text" id="admin-site-name" value="${escapeHtml(site.siteName)}"></div>
+      <div class="grid2">
+        <div class="field"><label>Contact Email</label><input type="email" id="admin-contact-email" value="${escapeHtml(site.contactEmail||'')}"></div>
+        <div class="field"><label>Contact Phone</label><input type="text" id="admin-contact-phone" value="${escapeHtml(site.contactPhone||'')}"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Theme Accent Color</label><input type="color" id="admin-accent-color" value="${escapeHtml(site.accent||'#7C5CFC')}" style="height:42px; padding:4px;"></div>
+        <div class="field"><label>Logo Text (fallback)</label><input type="text" id="admin-logo-text" maxlength="2" value="${escapeHtml(site.logoText||'F')}"></div>
+      </div>
+      <div class="field">
+        <label>Logo Image</label>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div class="brand-mark" id="admin-logo-preview" style="width:48px;height:48px;">${site.logoImage ? `<img src="${site.logoImage}" style="width:100%;height:100%;object-fit:cover;border-radius:11px;">` : escapeHtml(site.logoText||'F')}</div>
+          <input type="file" id="admin-logo-input" accept="image/*" style="display:none;" onchange="previewAdminLogo(this)">
+          <button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('admin-logo-input').click()">Upload Logo</button>
+          ${site.logoImage ? `<button class="btn btn-ghost btn-sm" type="button" onclick="clearAdminLogo()">Remove</button>` : ''}
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="saveAdminBranding()" style="margin-top:6px;">Save Branding</button>
+    </div>
+    <div class="card slide-up">
+      <h3 style="font-size:15px; font-weight:700; margin-bottom:16px;">Platform Data</h3>
+      <div class="flex-between" style="padding:12px 0;">
+        <div><div style="font-weight:600; font-size:13.5px;">Total Registered Users</div><div class="text-muted" style="font-size:11.5px;">Everyone with an account on this browser</div></div>
+        <div style="font-weight:800; font-size:18px;">${loadUsersIndex().length}</div>
+      </div>
+      <div class="flex-between" style="padding:12px 0; border-top:1px solid var(--divider);">
+        <div><div style="font-weight:600; font-size:13.5px;">Backup All Platform Data</div><div class="text-muted" style="font-size:11.5px;">Exports every user account + their records</div></div>
+        <button class="btn btn-ghost btn-sm" onclick="adminBackupAll()">Download</button>
+      </div>
+      <div class="flex-between" style="padding:12px 0; border-top:1px solid var(--divider);">
+        <div><div style="font-weight:600; font-size:13.5px;">Restore All Platform Data</div><div class="text-muted" style="font-size:11.5px;">Overwrites accounts from a full backup file</div></div>
+        <input type="file" id="admin-restore-input" accept=".json" style="display:none;" onchange="adminRestoreAll(this.files[0])">
+        <button class="btn btn-ghost btn-sm" onclick="document.getElementById('admin-restore-input').click()">Restore</button>
+      </div>
+    </div>
+  </div>
+  <div class="card slide-up" style="margin-top:18px;">
+    <h3 style="font-size:15px; font-weight:700; margin-bottom:4px;">Manage Users</h3>
+    <div class="section-sub" style="margin-bottom:14px;">Reset passwords or remove accounts. Each user's dashboard and records stay fully separate from yours.</div>
+    <div id="users-table-wrap"></div>
+  </div>`;
+}
+
+function renderUsersTable(){
+  const wrap = document.getElementById('users-table-wrap');
+  if(!wrap) return;
+  const users = loadUsersIndex();
+  const session = (()=>{ try{ return JSON.parse(localStorage.getItem(SESSION_KEY)); }catch(e){ return null; } })();
+  wrap.innerHTML = `
+  <div style="overflow-x:auto;">
+  <table style="width:100%; border-collapse:collapse; font-size:13px;">
+    <thead><tr style="text-align:left; color:var(--text-2); border-bottom:1px solid var(--divider);">
+      <th style="padding:8px 6px;">Email</th><th style="padding:8px 6px;">Name</th><th style="padding:8px 6px;">Role</th><th style="padding:8px 6px;">Joined</th><th style="padding:8px 6px;">Actions</th>
+    </tr></thead>
+    <tbody>
+    ${users.map(u=>`
+      <tr style="border-bottom:1px solid var(--divider);">
+        <td style="padding:8px 6px;">${escapeHtml(u.email)}${session && session.email===u.email ? ' <span class="badge" style="font-size:10px;">You</span>':''}</td>
+        <td style="padding:8px 6px;">${escapeHtml(u.name||'—')}</td>
+        <td style="padding:8px 6px; text-transform:capitalize;">${escapeHtml(u.role||'user')}</td>
+        <td style="padding:8px 6px;">${fmtDate(new Date(u.createdAt).toISOString().slice(0,10))}</td>
+        <td style="padding:8px 6px; white-space:nowrap;">
+          <button class="btn btn-ghost btn-sm" onclick="openResetUserPasswordModal('${escapeHtml(u.email)}')">Reset Password</button>
+          ${u.email!=='admin@feeflowpro.com' ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger);" onclick="deleteUserAccount('${escapeHtml(u.email)}')">Delete</button>` : ''}
+        </td>
+      </tr>`).join('')}
+    </tbody>
+  </table>
+  </div>`;
+}
+
+function previewAdminLogo(input){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    document.getElementById('admin-logo-preview').innerHTML = `<img src="${e.target.result}" style="width:100%;height:100%;object-fit:cover;border-radius:11px;">`;
+    document.getElementById('admin-logo-preview').dataset.pending = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearAdminLogo(){
+  const site = loadSiteSettings();
+  site.logoImage = null;
+  saveSiteSettings(site);
+  applySiteBranding();
+  renderSettings();
+  toast('Logo removed', 'success');
+}
+function saveAdminBranding(){
+  const site = loadSiteSettings();
+  site.siteName = document.getElementById('admin-site-name').value.trim() || 'FeeFlow Pro';
+  site.contactEmail = document.getElementById('admin-contact-email').value.trim();
+  site.contactPhone = document.getElementById('admin-contact-phone').value.trim();
+  site.accent = document.getElementById('admin-accent-color').value || '#7C5CFC';
+  site.logoText = (document.getElementById('admin-logo-text').value.trim() || 'F').slice(0,2);
+  const preview = document.getElementById('admin-logo-preview');
+  if(preview && preview.dataset.pending){ site.logoImage = preview.dataset.pending; }
+  saveSiteSettings(site);
+  applySiteBranding();
+  toast('Branding updated', 'success');
+  renderSettings();
+}
+
+function openResetUserPasswordModal(email){
+  openModal(`
+    <div class="modal-head"><h3>Reset Password</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="text-muted" style="font-size:12.5px; margin-bottom:10px;">Set a new password for <b>${escapeHtml(email)}</b>. They will use this new password next time they sign in.</div>
+    <div class="field"><label>New Password</label><input type="password" id="reset-pw-new" placeholder="At least 6 characters"></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="confirmResetUserPassword('${escapeHtml(email)}')">Update Password</button></div>
+  `);
+}
+function confirmResetUserPassword(email){
+  const pw = document.getElementById('reset-pw-new').value;
+  if(!passwordStrengthOK(pw)){ toast('Password must be at least 6 characters', 'error'); return; }
+  const users = loadUsersIndex();
+  const rec = users.find(u=>u.email===email);
+  if(!rec){ toast('User not found', 'error'); return; }
+  rec.password = pw;
+  saveUsersIndex(users);
+  // keep the per-user tenant DB's own admin.password field in sync, without touching any other data
+  try{
+    const key = userDataKey(email);
+    const raw = localStorage.getItem(key);
+    if(raw){ const userDb = JSON.parse(raw); if(userDb.admin){ userDb.admin.password = pw; localStorage.setItem(key, JSON.stringify(userDb)); } }
+  }catch(e){}
+  closeModal();
+  toast('Password reset for ' + email, 'success');
+  renderUsersTable();
+}
+function deleteUserAccount(email){
+  if(!confirm('Delete the account for ' + email + '? This permanently removes their students, fee records and settings.')) return;
+  let users = loadUsersIndex();
+  users = users.filter(u=>u.email!==email);
+  saveUsersIndex(users);
+  localStorage.removeItem(userDataKey(email));
+  toast('Account deleted', 'success');
+  renderUsersTable();
+}
+function adminBackupAll(){
+  const users = loadUsersIndex();
+  const data = {};
+  users.forEach(u=>{ const raw = localStorage.getItem(userDataKey(u.email)); if(raw) data[u.email] = JSON.parse(raw); });
+  const payload = { type:'feeflow-full-backup', exportedAt: Date.now(), siteSettings: loadSiteSettings(), users, data };
+  const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'feeflowpro_full_backup_'+todayStr()+'.json'; a.click();
+  toast('Full platform backup downloaded', 'success');
+}
+function adminRestoreAll(file){
+  if(!file) return;
+  if(!confirm('This will overwrite ALL user accounts and data on this device with the backup file. Continue?')) return;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    try{
+      const parsed = JSON.parse(e.target.result);
+      if(!parsed.users || !parsed.data){ toast('Invalid platform backup file', 'error'); return; }
+      saveUsersIndex(parsed.users);
+      if(parsed.siteSettings) saveSiteSettings(parsed.siteSettings);
+      Object.keys(parsed.data).forEach(email=>{
+        localStorage.setItem(userDataKey(email), JSON.stringify(parsed.data[email]));
+      });
+      toast('Platform data restored successfully. Reloading…', 'success');
+      setTimeout(()=>location.reload(), 1200);
+    }catch(err){ toast('Failed to parse backup file', 'error'); }
+  };
+  reader.readAsText(file);
+}
+async function saveSettings(){
+  Object.assign(db.settings, {
+    instituteName: document.getElementById('s-name').value.trim() || 'FeeFlow Pro Institute',
+    address: document.getElementById('s-address').value.trim(),
+    phone: document.getElementById('s-phone').value.trim(),
+    email: document.getElementById('s-email').value.trim(),
+    website: document.getElementById('s-website').value.trim(),
+    currency: document.getElementById('s-currency').value.trim() || 'PKR',
+    session: document.getElementById('s-session').value.trim(),
+    receiptFooter: document.getElementById('s-footer').value.trim(),
+    signature: document.getElementById('s-signature').value.trim(),
+    watermark: document.getElementById('watermark-toggle').classList.contains('on')
+  });
+  
+  logActivity('Updated institute settings');
+  saveDB(); 
+  toast('Settings saved', 'success'); 
+  
+  // Is line ko add/update karen taake UI foran refresh ho
+  renderSettings(); 
+}
+function backupDB(){
+  const blob = new Blob([JSON.stringify(db,null,2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'feeflowpro_backup_'+todayStr()+'.json'; a.click();
+  toast('Backup downloaded', 'success');
+}
+function restoreDB(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = async e=>{
+    try{
+      const parsed = JSON.parse(e.target.result);
+      if(!parsed.students || !parsed.classes){ toast('Invalid backup file', 'error'); return; }
+      db = parsed; migrateDB(); saveDB(); toast('Database restored successfully', 'success'); render();
+    }catch(err){ toast('Failed to parse backup file', 'error'); }
+  };
+  reader.readAsText(file);
+}
+function openPasswordModal(){
+  openModal(`
+    <div class="modal-head"><h3>Change Admin Password</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="field"><label>Current Password</label><input type="password" id="pw-current"></div>
+    <div class="field"><label>New Password</label><input type="password" id="pw-new"></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="changePassword()">Update Password</button></div>
+  `);
+}
+async function changePassword(){
+  const cur = document.getElementById('pw-current').value; const nw = document.getElementById('pw-new').value;
+  if(cur!==db.admin.password){ toast('Current password is incorrect', 'error'); return; }
+  if(!passwordStrengthOK(nw)){ toast('New password must be at least 6 characters', 'error'); return; }
+  db.admin.password = nw; saveDB();
+  const session = currentUserRecord();
+  if(session){
+    const users = loadUsersIndex();
+    const rec = users.find(u=>u.email===session.email);
+    if(rec){ rec.password = nw; saveUsersIndex(users); }
+  }
+  closeModal(); toast('Password updated', 'success');
+}
+
+/* ================================================================
+   INIT
+   ================================================================ */
+async function init(){
+  ensureSeedAdminUser();
+  applySiteBranding();
+  document.querySelector('.nav-item[data-view="dashboard"]').classList.add('active');
+  try{
+    const savedSession = localStorage.getItem(SESSION_KEY);
+    if(savedSession){
+      const s = JSON.parse(savedSession);
+      if(s && s.email && findUserRecord(s.email)){
+        loginAsUser(s.email);
+        return;
+      } else {
+        localStorage.removeItem(SESSION_KEY);
+      }
+    }
+  }catch(e){}
+  document.getElementById('login-screen').style.display='flex';
+}
+window.addEventListener('resize', ()=>{ document.getElementById('menu-toggle').style.display = window.innerWidth<=900 ? 'flex':'none'; });
+window.dispatchEvent(new Event('resize'));
+init();
+
+// Direct event listener binding taake click 100% kaam kare
+document.addEventListener('DOMContentLoaded', () => {
+  const mainBtn = document.getElementById('main-auth-btn');
+  const toggleBtn = document.getElementById('toggle-auth-mode-btn');
+
+  if (mainBtn) {
+    mainBtn.onclick = function(e) {
+      if(typeof handleAuthSubmit === 'function') handleAuthSubmit(e);
+    };
+  }
+  if (toggleBtn) {
+    toggleBtn.onclick = function(e) {
+      if(typeof toggleAuthMode === 'function') toggleAuthMode();
+    };
+  }
+});
+</script>
+</body>
+</html>
