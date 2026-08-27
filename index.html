@@ -341,7 +341,16 @@ tbody tr:hover{background:var(--input-bg);}
     </div>
     <button class="btn btn-primary" style="width:100%;" id="main-auth-btn" type="button">Sign In Securely</button>
     <button class="btn btn-ghost" style="width:100%; margin-top:10px;" id="toggle-auth-mode-btn" type="button">Create New Account</button>
-    <div class="login-hint" id="login-hint-text">Demo credentials are pre-filled — just click Sign In.<br>Session is stored securely inside your browser's LocalStorage.</div>
+    <div class="row-between" style="margin:16px 0; gap:10px;">
+      <div style="flex:1; height:1px; background:var(--divider);"></div>
+      <span class="text-muted" style="font-size:11.5px;">or</span>
+      <div style="flex:1; height:1px; background:var(--divider);"></div>
+    </div>
+    <button class="btn btn-ghost" style="width:100%;" id="google-auth-btn" type="button">
+      <svg width="16" height="16" viewBox="0 0 24 24" style="vertical-align:-3px; margin-right:6px;"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.43 3.58v3h3.93c2.3-2.12 3.62-5.24 3.62-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.93-3c-1.09.73-2.5 1.16-4 1.16-3.08 0-5.68-2.08-6.62-4.87H1.32v3.09C3.28 21.3 7.34 24 12 24z"/><path fill="#FBBC05" d="M5.38 14.38A7.2 7.2 0 0 1 5 12c0-.83.14-1.63.38-2.38V6.53H1.32A11.98 11.98 0 0 0 0 12c0 1.93.46 3.76 1.32 5.47l4.06-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.44-3.44C17.94 1.19 15.24 0 12 0 7.34 0 3.28 2.7 1.32 6.53l4.06 3.09C6.32 6.83 8.92 4.75 12 4.75z"/></svg>
+      Continue with Google
+    </button>
+    <div class="login-hint" id="login-hint-text">Demo credentials are pre-filled — just click Sign In.<br>Your account works on any device — sign in with the same email &amp; password anywhere.</div>
   </div>
   <div class="site-footer" style="margin-top:26px; background:none; border:none;">
     <div class="dev-credit">
@@ -444,15 +453,66 @@ tbody tr:hover{background:var(--input-bg);}
 <div id="modal-root"></div>
 <div id="toast-root"></div>
 
+<!-- ================================================================
+     FIREBASE — cloud auth + database (replaces LocalStorage engine)
+     Uses the official Firebase Modular (v10) SDK loaded as an ES module.
+     ================================================================ -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+    signOut, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail,
+    setPersistence, browserLocalPersistence, browserSessionPersistence,
+    updatePassword, reauthenticateWithCredential, EmailAuthProvider
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import {
+    getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, enableIndexedDbPersistence
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  /* Firebase project: FeeFlow Pro (feeflow-pro).
+     Console → Project settings → General → "Your apps" → SDK setup and configuration.
+     Email/Password + Google sign-in enabled; Firestore (asia-south1) provisioned. */
+  const firebaseConfig = {
+    apiKey: "AIzaSyCNQhH2Se27v1zSrXi3AlunYgJKXwzxdYw",
+    authDomain: "feeflow-pro.firebaseapp.com",
+    projectId: "feeflow-pro",
+    storageBucket: "feeflow-pro.firebasestorage.app",
+    messagingSenderId: "183227546484",
+    appId: "1:183227546484:web:1e9a04d03e55f41e9b0a21",
+    measurementId: "G-6NR26CLS0W"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const dbFs = getFirestore(app);
+  try{ enableIndexedDbPersistence(dbFs); }catch(e){ /* multiple tabs open or unsupported browser — safe to ignore */ }
+
+  // The rest of the app (below) is a classic, non-module script — inline
+  // onclick="..." handlers throughout the UI need it to stay that way so
+  // they keep resolving against window. We hand the Firebase pieces it
+  // needs off on `window.fb`, then signal that they're ready.
+  window.fb = {
+    app, auth, dbFs, doc, getDoc, setDoc, deleteDoc, collection, getDocs,
+    onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+    signOut, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail,
+    setPersistence, browserLocalPersistence, browserSessionPersistence,
+    updatePassword, reauthenticateWithCredential, EmailAuthProvider
+  };
+  window.dispatchEvent(new Event('fb-ready'));
+</script>
+
 <script>
 /* ================================================================
    FEEFLOW PRO — application logic
    ================================================================ */
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const STORE_KEY = 'feeflow-db-v1';
-const SESSION_KEY = 'feeflow-session-v1';
-
+// Populated once window.fb (see module script above) is ready — see boot() near the bottom.
+let auth, dbFs, fsdoc, fsGetDoc, fsSetDoc, fsDeleteDoc, fsCollection, fsGetDocs;
+let fbOnAuthStateChanged, fbCreateUserWithEmailAndPassword, fbSignInWithEmailAndPassword,
+    fbSignOut, fbGoogleAuthProvider, fbSignInWithPopup, fbSendPasswordResetEmail,
+    fbSetPersistence, fbBrowserLocalPersistence, fbBrowserSessionPersistence,
+    fbUpdatePassword, fbReauthenticateWithCredential, fbEmailAuthProvider;
 let db = null;
 let state = {
   theme: 'dark', currentView: 'dashboard', selectedClassId: null, selectedStudentId: null,
@@ -475,35 +535,36 @@ function todayStr(){ return new Date().toISOString().slice(0,10); }
 function escapeHtml(s){ return (s??'').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function initials(name){ return (name||'?').split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
 
-/* ---------------- Real LocalStorage Engine (100% Offline) ---------------- */
-function userDataKey(email){ return 'feeflow_data_' + String(email||'').trim().toLowerCase(); }
-function getUserKey() {
-  const session = localStorage.getItem(SESSION_KEY);
-  if (!session) return userDataKey('admin@feeflowpro.com');
-  try {
-    const user = JSON.parse(session);
-    return user && user.email ? userDataKey(user.email) : userDataKey('admin@feeflowpro.com');
-  } catch(e) {
-    return userDataKey('admin@feeflowpro.com');
-  }
-}
+/* ---------------- Cloud Firestore Engine (cross-device) ----------------
+   Each signed-in user's entire app database (classes/students/feeRecords/
+   settings/activityLog/notifications/etc) lives in ONE Firestore document
+   at users/{uid}. Every render()/CRUD function elsewhere in this file is
+   unchanged — they mutate the in-memory `db` object exactly as before;
+   saveDB() now pushes that object to the cloud instead of LocalStorage. */
+let currentUid = null;
+let saveDebounceTimer = null;
 
-function loadDB(){
-  try{
-    const key = getUserKey();
-    const saved = localStorage.getItem(key);
-    if(saved){ db = JSON.parse(saved); migrateDB(); return; }
-  }catch(e){ console.error('LocalStorage load failed', e); }
+function userDocRef(uid){ return fsdoc(dbFs, 'users', uid || currentUid); }
+
+async function loadDBFromCloud(uid){
+  const snap = await fsGetDoc(userDocRef(uid));
+  if(snap.exists()){ db = snap.data(); migrateDB(); return; }
   db = seedDB();
-  saveDB();
+  migrateDB();
+  await fsSetDoc(userDocRef(uid), db);
 }
 
 function saveDB(showToast){
-  try{
-    const key = getUserKey();
-    localStorage.setItem(key, JSON.stringify(db));
-    if(showToast) toast('Changes saved automatically', 'success');
-  }catch(e){ console.error('LocalStorage save failed', e); toast('Could not save data locally', 'error'); }
+  // Optimistic UI: the caller already mutated `db` in memory, so render()
+  // reflects the change instantly. The Firestore write is debounced so
+  // rapid successive edits don't fire a request per keystroke/click.
+  clearTimeout(saveDebounceTimer);
+  saveDebounceTimer = setTimeout(()=>{
+    if(!currentUid) return;
+    fsSetDoc(userDocRef(currentUid), db)
+      .then(()=>{ if(showToast) toast('Changes saved to the cloud', 'success'); })
+      .catch(e=>{ console.error('Cloud save failed', e); toast('Could not save changes to the cloud', 'error'); });
+  }, 250);
 }
 function snapshotForUndo(){
   try{
@@ -529,8 +590,204 @@ function migrateDB(){
   if(!db.settings) db.settings = {};
   const defaults = {instituteName:'My Institute', address:'', phone:'', email:'', website:'', currency:'PKR', session:'', receiptFooter:'Thank you for your payment. Fees once paid are non-refundable.', signature:'Authorized Signatory', watermark:true, theme:'dark'};
   Object.keys(defaults).forEach(k=>{ if(db.settings[k]===undefined) db.settings[k] = defaults[k]; });
+  // Parent notification system — additive only, existing structures above are untouched.
+  if(!db.settings.notifications) db.settings.notifications = {};
+  const oldCfg = db.settings.notifications;
+  const notifDefaults = { admission:true, paid:true, partial:true, unpaid:true, showWhatsApp:true, showSMS:true };
+  // Migrate older key names from a previous version of this feature (backend/API based) — no data lost.
+  if(oldCfg.showWhatsApp===undefined && oldCfg.whatsapp!==undefined) oldCfg.showWhatsApp = oldCfg.whatsapp;
+  if(oldCfg.showSMS===undefined && oldCfg.sms!==undefined) oldCfg.showSMS = oldCfg.sms;
+  delete oldCfg.whatsapp; delete oldCfg.sms; delete oldCfg.notifyEndpoint;
+  Object.keys(notifDefaults).forEach(k=>{ if(oldCfg[k]===undefined) oldCfg[k] = notifDefaults[k]; });
+  if(!db.parentNotifications) db.parentNotifications = [];
+  if(!db.lastUnpaidScan) db.lastUnpaidScan = null;
 }
-/* ---------------- seed data ---------------- */
+/* ================================================================
+   PARENT NOTIFICATION SYSTEM — 100% device-based, NO API, NO keys, NO backend.
+   Every event shows a confirmation popup with WhatsApp/SMS buttons that open
+   the device's own composer with the message pre-filled; the user presses
+   Send themselves. Nothing is ever sent automatically.
+   Separate from db.notifications (the in-app bell dropdown, untouched).
+   History lives in db.parentNotifications and is synced to Firestore by the
+   normal saveDB() call, exactly like every other part of `db`.
+   ================================================================ */
+function formatPakPhone(raw){
+  let d = String(raw||'').replace(/\D/g,'');
+  if(!d) return '';
+  if(d.startsWith('0092')) d = d.slice(2);      // 0092300... -> 92300...
+  if(d.startsWith('92')) return d;               // already has country code
+  if(d.startsWith('0')) return '92' + d.slice(1); // 0300... -> 92300...
+  if(d.length===10) return '92' + d;             // 300... -> 92300...
+  return d;
+}
+function waLink(phone, msg){ return 'https://wa.me/' + formatPakPhone(phone) + '?text=' + encodeURIComponent(msg); }
+function smsLink(phone, msg){
+  const num = formatPakPhone(phone);
+  const sep = /iPhone|iPad|iPod/.test(navigator.userAgent) ? '&' : '?';
+  return 'sms:+' + num + sep + 'body=' + encodeURIComponent(msg);
+}
+function notifMessage(event, ctx){
+  const inst = (db && db.settings && db.settings.instituteName) || 'the institute';
+  if(event==='admission'){
+    return `${inst}\n\nDear Parent/Guardian,\n\nYour child ${ctx.studentName} has been successfully admitted to our institute.\n\nRoll No: ${ctx.roll||'N/A'}\nClass: ${ctx.className||''}\nSection: ${ctx.section||''}\n\nThank you.`;
+  }
+  if(event==='paid'){
+    return `${inst}\n\nDear Parent/Guardian,\n\nFee payment received successfully for ${ctx.studentName}.\n\nMonth: ${ctx.month}\nYear: ${ctx.year}\nAmount Paid: ${fmtMoney(ctx.paidAmount)}\n\nThank you.`;
+  }
+  if(event==='partial'){
+    return `${inst}\n\nDear Parent/Guardian,\n\nA partial fee payment has been received for ${ctx.studentName}.\n\nMonth: ${ctx.month}\nYear: ${ctx.year}\nAmount Paid: ${fmtMoney(ctx.paidAmount)}\nRemaining Balance: ${fmtMoney(ctx.remaining)}\n\nPlease clear the remaining balance at your earliest convenience.\n\nThank you.`;
+  }
+  if(event==='unpaid'){
+    return `${inst}\n\nDear Parent/Guardian,\n\nFee reminder for ${ctx.studentName}.\n\nMonth: ${ctx.month}\nYear: ${ctx.year}\nStatus: UNPAID\nAmount Due: ${fmtMoney(ctx.amount)}\n\nPlease pay the fee at your earliest convenience.\n\nThank you.`;
+  }
+  return '';
+}
+function hasParentNotification(eventKey){
+  return (db.parentNotifications||[]).some(n=>n.eventKey===eventKey);
+}
+/* The single popup used for every event: "<title>" + [WhatsApp] [SMS] [Close].
+   Buttons shown are controlled by Settings → Notification Settings. Clicking
+   a channel just opens WhatsApp/SMS with the message already written — the
+   user still has to press Send themselves inside that app. */
+function showNotifyPopup(opts){
+  const cfg = (db.settings && db.settings.notifications) || {};
+  window.__pendingManualNotif = opts;
+  const waBtn = cfg.showWhatsApp!==false ? `<button class="btn btn-ghost" onclick="sendNotifyChannel('whatsapp')">WhatsApp</button>` : '';
+  const smsBtn = cfg.showSMS!==false ? `<button class="btn btn-ghost" onclick="sendNotifyChannel('sms')">SMS</button>` : '';
+  openModal(`
+    <div class="modal-head"><h3>${escapeHtml(opts.title)}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="text-muted" style="font-size:12.5px; margin-bottom:8px;">To: <b>${escapeHtml(opts.phone||'No guardian number on file')}</b></div>
+    <div class="field"><textarea readonly style="min-height:150px; width:100%; white-space:pre-wrap;">${escapeHtml(opts.message)}</textarea></div>
+    <div class="modal-actions" style="flex-wrap:wrap;">
+      <button class="btn btn-ghost" onclick="closeModal()">Close</button>
+      ${smsBtn}
+      ${waBtn}
+    </div>
+  `);
+}
+function sendNotifyChannel(channel){
+  const p = window.__pendingManualNotif; if(!p) return;
+  if(!p.phone){ toast('No guardian number on file for this student', 'error'); return; }
+  if(channel==='whatsapp') window.open(waLink(p.phone, p.message), '_blank');
+  else window.location.href = smsLink(p.phone, p.message);
+  logParentNotification(channel, p);
+  closeModal();
+}
+function logParentNotification(channel, p){
+  if(!db.parentNotifications) db.parentNotifications = [];
+  db.parentNotifications.unshift({
+    id: uid('PN'), uid: currentUid, studentId: p.studentId||null, studentName: p.studentName||'',
+    guardianNumber: p.phone, type: channel, event: p.event||'MANUAL', eventKey: p.eventKey||null, message: p.message,
+    month: p.month===undefined?null:p.month, year: p.year===undefined?null:p.year,
+    status: channel, createdAt: Date.now(), sentAt: Date.now(), provider: channel, error: null
+  });
+  db.parentNotifications = db.parentNotifications.slice(0, 300);
+  saveDB();
+  if(state.currentView==='settings') renderParentNotificationHistory();
+}
+/* Fires the right popup after a fee record is saved (item 2/3/4). Shown
+   every time — since sending is a manual, user-driven action there's no
+   "already notified" concept to guard here; the history log only grows
+   when the admin actually presses WhatsApp/SMS. */
+function promptFeeNotification(rec, s){
+  const cfg = (db.settings && db.settings.notifications) || {};
+  const ctx = {studentName:s.name, month:MONTHS[rec.month], year:rec.year, paidAmount:rec.paidAmount, remaining:Math.max(0, rec.amount-rec.paidAmount), amount:rec.amount};
+  let title, message, event;
+  if(rec.status==='paid'){
+    if(cfg.paid===false) return;
+    title = 'Fee marked as Paid. Would you like to notify the parent?'; event='FEE_PAID'; message = notifMessage('paid', ctx);
+  } else if(rec.status==='partial'){
+    if(cfg.partial===false) return;
+    title = 'Fee marked as Partial. Would you like to notify the parent?'; event='FEE_PARTIAL'; message = notifMessage('partial', ctx);
+  } else {
+    if(cfg.unpaid===false) return;
+    title = 'Fee is Unpaid. Would you like to notify the parent?'; event='FEE_UNPAID'; message = notifMessage('unpaid', ctx);
+  }
+  showNotifyPopup({ title, message, phone: s.guardianNumber||s.phone||'', eventKey: `${event}_${rec.studentId}_${rec.month}_${rec.year}`, event, studentId: rec.studentId, studentName: s.name, month: rec.month, year: rec.year });
+}
+/* Item 5: monthly unpaid-fee reminders — still fully device-based. Finds
+   students unpaid for the current month who haven't already been notified
+   for that exact student+month+year (so re-scanning never nags twice for
+   the same month), and lets the admin open WhatsApp/SMS per student from a
+   simple list. Nothing is sent automatically; runs once per calendar month
+   on login, plus on demand via the Settings button. */
+function scanUnpaidReminders(manual){
+  const cfg = (db.settings && db.settings.notifications) || {};
+  if(!cfg.unpaid && !manual) return;
+  const now = new Date(); const y = now.getFullYear(); const m = now.getMonth();
+  if(!manual && db.lastUnpaidScan && db.lastUnpaidScan.year===y && db.lastUnpaidScan.month===m) return;
+  db.lastUnpaidScan = {year:y, month:m};
+  saveDB();
+  const candidates = [];
+  db.students.forEach(s=>{
+    if(s.status && s.status!=='active') return;
+    const rec = db.feeRecords.find(f=>f.studentId===s.id && f.year===y && f.month===m);
+    if(rec && rec.status==='unpaid'){
+      const eventKey = `FEE_UNPAID_${s.id}_${m}_${y}`;
+      if(!hasParentNotification(eventKey)) candidates.push({s, rec, eventKey});
+    }
+  });
+  if(!candidates.length){ if(manual) toast('No new unpaid reminders to send', 'success'); return; }
+  openUnpaidReminderListModal(candidates, m, y);
+}
+function openUnpaidReminderListModal(candidates, m, y){
+  openModal(`
+    <div class="modal-head"><h3>Unpaid Fee Reminders — ${MONTHS[m]} ${y}</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="text-muted" style="font-size:12.5px; margin-bottom:10px;">${candidates.length} student(s) unpaid this month. Click Notify to open WhatsApp/SMS with the message pre-filled — nothing is sent automatically.</div>
+    <div style="max-height:340px; overflow-y:auto;">
+    ${candidates.map(c=>`
+      <div class="flex-between" style="padding:8px 0; border-bottom:1px solid var(--divider);">
+        <div><div style="font-weight:600; font-size:13px;">${escapeHtml(c.s.name)}</div><div class="text-muted" style="font-size:11px;">${escapeHtml(c.s.guardianNumber||'No guardian number on file')}</div></div>
+        <button class="btn btn-ghost btn-sm" onclick="promptUnpaidReminder('${c.s.id}', ${m}, ${y})">Notify</button>
+      </div>`).join('')}
+    </div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Close</button></div>
+  `);
+}
+function promptUnpaidReminder(studentId, m, y){
+  const s = db.students.find(x=>x.id===studentId); if(!s) return;
+  const rec = db.feeRecords.find(f=>f.studentId===studentId && f.year===y && f.month===m);
+  showNotifyPopup({
+    title: 'Fee is Unpaid. Would you like to notify the parent?',
+    message: notifMessage('unpaid', {studentName:s.name, month:MONTHS[m], year:y, amount: rec?rec.amount:s.monthlyFee}),
+    phone: s.guardianNumber || s.phone || '',
+    eventKey: `FEE_UNPAID_${studentId}_${m}_${y}`, event:'FEE_UNPAID', studentId, studentName:s.name, month:m, year:y
+  });
+}
+function resendParentNotification(notifId){
+  const n = (db.parentNotifications||[]).find(x=>x.id===notifId); if(!n) return;
+  showNotifyPopup({ title:'Resend Parent Notification', message:n.message, phone:n.guardianNumber, eventKey:n.eventKey, event:n.event, studentId:n.studentId, studentName:n.studentName, month:n.month, year:n.year });
+}
+function renderParentNotificationHistory(){
+  const wrap = document.getElementById('parent-notif-history-wrap');
+  if(!wrap) return;
+  const list = (db.parentNotifications||[]).slice(0, 25);
+  const statusColor = {whatsapp:'var(--success)', sms:'var(--success)', sent:'var(--success)', pending:'var(--warning)', failed:'var(--danger)', manual:'var(--text-2)'};
+  wrap.innerHTML = list.length ? `
+    <div style="overflow-x:auto;">
+
+    <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+      <thead><tr style="text-align:left; color:var(--text-2); border-bottom:1px solid var(--divider);">
+        <th style="padding:6px;">Student</th><th style="padding:6px;">Event</th><th style="padding:6px;">Channel</th><th style="padding:6px;">Status</th><th style="padding:6px;">When</th><th style="padding:6px;">Actions</th>
+      </tr></thead>
+      <tbody>
+      ${list.map(n=>`
+        <tr style="border-bottom:1px solid var(--divider);">
+          <td style="padding:6px;">${escapeHtml(n.studentName||'—')}</td>
+          <td style="padding:6px;">${escapeHtml(n.event||'')}</td>
+          <td style="padding:6px; text-transform:capitalize;">${escapeHtml(n.type||'')}</td>
+          <td style="padding:6px;"><span style="color:${statusColor[n.status]||'var(--text-2)'}; font-weight:700; text-transform:capitalize;">${escapeHtml(n.status)}</span>${n.error?`<div class="text-muted" style="font-size:10.5px;">${escapeHtml(n.error)}</div>`:''}</td>
+          <td style="padding:6px;">${new Date(n.createdAt).toLocaleString()}</td>
+          <td style="padding:6px; white-space:nowrap;">
+            <button class="btn btn-ghost btn-sm" onclick="resendParentNotification('${n.id}')">Resend</button>
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    </div>` : `<div class="text-muted" style="font-size:12.5px; padding:8px 0;">No parent notifications yet.</div>`;
+}
+
+
 function seedDB(){
   const classNames = ['Nursery','Prep','Class 1','Class 2','Class 3','Class 4','Class 5','Class 6'];
   const classes = classNames.map((n,i)=>({id:uid('CLS'), name:n, section:'A', order:i, fee: 2500 + i*500}));
@@ -624,47 +881,21 @@ document.addEventListener('click', e=>{
   btn.appendChild(r); setTimeout(()=>r.remove(), 650);
 });
 let isRegisterMode = false;
-const USERS_INDEX_KEY = 'feeflow_users_index_v1';
-const SITE_SETTINGS_KEY = 'feeflow_site_settings_v1';
 
-/* ---------------- Multi-user account directory ---------------- */
-function loadUsersIndex(){
-  try{
-    const raw = localStorage.getItem(USERS_INDEX_KEY);
-    if(raw) return JSON.parse(raw);
-  }catch(e){ console.error('Users index load failed', e); }
-  return [];
-}
-function saveUsersIndex(list){
-  localStorage.setItem(USERS_INDEX_KEY, JSON.stringify(list));
-}
-function findUserRecord(email){
-  email = String(email||'').trim().toLowerCase();
-  return loadUsersIndex().find(u=>u.email===email);
-}
-function ensureSeedAdminUser(){
-  const users = loadUsersIndex();
-  if(!users.some(u=>u.email==='admin@feeflowpro.com')){
-    users.push({email:'admin@feeflowpro.com', password:'feeflow123', name:'Shahzaib Khagga', role:'admin', createdAt:Date.now()});
-    saveUsersIndex(users);
-  }
-  const dataKey = userDataKey('admin@feeflowpro.com');
-  if(!localStorage.getItem(dataKey)){
-    localStorage.setItem(dataKey, JSON.stringify(seedDB()));
-  }
+/* ---------------- Multi-user account directory ----------------
+   Firebase Authentication owns the real accounts/passwords (secure,
+   cross-device). A lightweight "users_directory" Firestore collection
+   (one doc per uid — email/name/role/createdAt, NEVER a password) powers
+   the Settings → Manage Users list and the isSuperAdmin() check. */
+let directoryCache = null; // the currently signed-in user's own directory entry
+async function fetchUsersDirectory(){
+  const snap = await fsGetDocs(fsCollection(dbFs, 'users_directory'));
+  return snap.docs.map(d=>Object.assign({uid:d.id}, d.data()));
 }
 function isValidEmail(email){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
 function passwordStrengthOK(pass){ return !!pass && pass.length>=6; }
-function currentUserRecord(){
-  try{
-    const s = JSON.parse(localStorage.getItem(SESSION_KEY));
-    return s ? findUserRecord(s.email) : null;
-  }catch(e){ return null; }
-}
-function isSuperAdmin(){
-  const u = currentUserRecord();
-  return !!(u && u.role === 'admin');
-}
+function currentUserRecord(){ return directoryCache; }
+function isSuperAdmin(){ return !!(directoryCache && directoryCache.role === 'admin'); }
 function freshUserDB(email, name){
   return {
     admin:{email, password:'', name: name || (email.split('@')[0])},
@@ -675,15 +906,23 @@ function freshUserDB(email, name){
   };
 }
 
-/* ---------------- Site-wide branding (admin controlled) ---------------- */
-function loadSiteSettings(){
+/* ---------------- Site-wide branding (admin controlled) ----------------
+   Stored in Firestore at site/config so branding is consistent on every
+   device; cached locally so every existing synchronous call site keeps
+   working exactly as it did against LocalStorage. */
+const DEFAULT_SITE_SETTINGS = {siteName:'FeeFlow Pro', logoText:'F', logoImage:null, contactEmail:'info@feeflowpro.com', contactPhone:'+92 300 1234567', accent:'#7C5CFC'};
+let siteSettingsCache = Object.assign({}, DEFAULT_SITE_SETTINGS);
+async function primeSiteSettings(){
   try{
-    const raw = localStorage.getItem(SITE_SETTINGS_KEY);
-    if(raw) return Object.assign({siteName:'FeeFlow Pro', logoText:'F', logoImage:null, contactEmail:'info@feeflowpro.com', contactPhone:'+92 300 1234567', accent:'#7C5CFC'}, JSON.parse(raw));
-  }catch(e){}
-  return {siteName:'FeeFlow Pro', logoText:'F', logoImage:null, contactEmail:'info@feeflowpro.com', contactPhone:'+92 300 1234567', accent:'#7C5CFC'};
+    const snap = await fsGetDoc(fsdoc(dbFs, 'site', 'config'));
+    if(snap.exists()) siteSettingsCache = Object.assign({}, DEFAULT_SITE_SETTINGS, snap.data());
+  }catch(e){ console.error('Site settings load failed', e); }
 }
-function saveSiteSettings(s){ localStorage.setItem(SITE_SETTINGS_KEY, JSON.stringify(s)); }
+function loadSiteSettings(){ return siteSettingsCache; }
+function saveSiteSettings(s){
+  siteSettingsCache = Object.assign({}, siteSettingsCache, s);
+  fsSetDoc(fsdoc(dbFs, 'site', 'config'), siteSettingsCache).catch(e=>console.error('Site settings save failed', e));
+}
 function applySiteBranding(){
   const site = loadSiteSettings();
   document.title = site.siteName + ' — Fee Management System';
@@ -719,32 +958,49 @@ function toggleAuthMode() {
     extraFields.style.display = 'none';
     mainBtn.textContent = 'Sign Up & Create Account';
     toggleBtn.textContent = 'Already have an account? Sign In';
-    hint.textContent = 'Password must be at least 6 characters. Your data is saved privately under your own account.';
+    hint.textContent = 'Password must be at least 6 characters. Your data is saved privately under your own cloud account.';
   } else {
     title.textContent = 'Welcome to ' + site.siteName;
     sub.textContent = 'Sign in to manage fees, classes & students';
     extraFields.style.display = 'block';
     mainBtn.textContent = 'Sign In Securely';
     toggleBtn.textContent = 'Create New Account';
-    hint.textContent = "Demo credentials are pre-filled — just click Sign In.<br>Session is stored securely inside your browser's LocalStorage.";
+    hint.textContent = "Demo credentials are pre-filled — just click Sign In.<br>Your account works on any device — sign in with the same email &amp; password anywhere.";
   }
 }
 
-function loginAsUser(email){
-  localStorage.setItem(SESSION_KEY, JSON.stringify({ email, ts: Date.now() }));
-  const dbKey = userDataKey(email);
-  const saved = localStorage.getItem(dbKey);
-  if(saved){
-    db = JSON.parse(saved);
-  } else {
-    db = freshUserDB(email);
-    localStorage.setItem(dbKey, JSON.stringify(db));
+/* Ensures a users_directory/{uid} entry exists for a Firebase user, creating
+   one on first sign-in (covers Google sign-in, which has no separate
+   "sign up" step) and returning it as the in-memory directory cache. */
+async function ensureDirectoryEntry(fbUser){
+  const ref = fsdoc(dbFs, 'users_directory', fbUser.uid);
+  let snap = await fsGetDoc(ref);
+  if(!snap.exists()){
+    const role = fbUser.email === 'admin@feeflowpro.com' ? 'admin' : 'user';
+    const entry = { email: fbUser.email, name: fbUser.displayName || fbUser.email.split('@')[0], role, createdAt: Date.now() };
+    await fsSetDoc(ref, entry);
+    snap = await fsGetDoc(ref);
   }
-  migrateDB();
+  return Object.assign({uid: fbUser.uid}, snap.data());
+}
+
+/* Called once Firebase Auth confirms a signed-in user — fresh sign-in,
+   fresh sign-up, Google sign-in, or an existing cloud session restored
+   automatically (works on any device/browser, not just this one). */
+async function loginAsUser(fbUser){
+  currentUid = fbUser.uid;
+  directoryCache = await ensureDirectoryEntry(fbUser);
+  await loadDBFromCloud(fbUser.uid);
   enterApp();
 }
 
-function handleAuthSubmit(e) {
+async function setRememberMePersistence(){
+  const remember = document.getElementById('remember-me');
+  const persistence = (!remember || remember.checked) ? fbBrowserLocalPersistence : fbBrowserSessionPersistence;
+  await fbSetPersistence(auth, persistence);
+}
+
+async function handleAuthSubmit(e) {
   if (e) e.preventDefault();
   const emailInput = document.getElementById('login-email');
   const passInput = document.getElementById('login-password');
@@ -760,52 +1016,74 @@ function handleAuthSubmit(e) {
     return;
   }
 
-  const existing = findUserRecord(email);
+  const mainBtn = document.getElementById('main-auth-btn');
+  const originalLabel = mainBtn ? mainBtn.textContent : '';
+  if(mainBtn){ mainBtn.disabled = true; mainBtn.textContent = isRegisterMode ? 'Creating account…' : 'Signing in…'; }
 
-  if (isRegisterMode) {
-    if (!passwordStrengthOK(pass)) {
-      toast('Password must be at least 6 characters', 'error');
-      return;
-    }
-    if (existing) {
-      /* Account already exists — recover it instead of creating a duplicate */
-      if (existing.password === pass) {
-        loginAsUser(email);
-        toast('Account already exists — welcome back! Your data has been restored.', 'success');
-      } else {
-        toast('This email is already registered. Please sign in instead.', 'error');
+  try{
+    await setRememberMePersistence();
+    if (isRegisterMode) {
+      if (!passwordStrengthOK(pass)) {
+        toast('Password must be at least 6 characters', 'error');
+        return;
       }
-      return;
+      const cred = await fbCreateUserWithEmailAndPassword(auth, email, pass);
+      const role = email === 'admin@feeflowpro.com' ? 'admin' : 'user';
+      const name = email.split('@')[0];
+      await fsSetDoc(fsdoc(dbFs, 'users_directory', cred.user.uid), { email, name, role, createdAt: Date.now() });
+      const fresh = freshUserDB(email, name);
+      await fsSetDoc(userDocRef(cred.user.uid), fresh);
+      toast('Account created successfully!', 'success');
+      // onAuthStateChanged (below) fires next and finishes loading via loginAsUser()
+    } else {
+      await fbSignInWithEmailAndPassword(auth, email, pass);
+      toast('Signed in successfully!', 'success');
+      // onAuthStateChanged (below) fires next and finishes loading via loginAsUser()
     }
-    const users = loadUsersIndex();
-    const newUser = { email, password: pass, name: email.split('@')[0], role: 'user', createdAt: Date.now() };
-    users.push(newUser);
-    saveUsersIndex(users);
-    db = freshUserDB(email, newUser.name);
-    db.admin.password = pass;
-    localStorage.setItem(userDataKey(email), JSON.stringify(db));
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ email, ts: Date.now() }));
-    toast('Account created successfully!', 'success');
-    enterApp();
-  } else {
-    if (!existing) {
-      toast('No account found with this email. Please create one.', 'error');
-      return;
-    }
-    if (existing.password !== pass) {
-      toast('Invalid email or password', 'error');
-      return;
-    }
-    loginAsUser(email);
-    toast('Signed in successfully!', 'success');
+  }catch(err){
+    console.error('Auth error', err);
+    const map = {
+      'auth/email-already-in-use': 'This email is already registered. Please sign in instead.',
+      'auth/invalid-email': 'Please enter a valid email address',
+      'auth/user-not-found': 'No account found with this email. Please create one.',
+      'auth/wrong-password': 'Invalid email or password',
+      'auth/invalid-credential': 'Invalid email or password',
+      'auth/weak-password': 'Password must be at least 6 characters',
+      'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.'
+    };
+    toast(map[err.code] || ('Authentication failed: ' + err.message), 'error');
+  }finally{
+    if(mainBtn){ mainBtn.disabled = false; mainBtn.textContent = originalLabel; }
   }
 }
-document.getElementById('forgot-link').addEventListener('click', e=>{
+
+async function handleGoogleAuth(){
+  const btn = document.getElementById('google-auth-btn');
+  if(btn) btn.disabled = true;
+  try{
+    await setRememberMePersistence();
+    const provider = new fbGoogleAuthProvider();
+    await fbSignInWithPopup(auth, provider);
+    toast('Signed in with Google!', 'success');
+    // onAuthStateChanged (below) fires next and finishes loading via loginAsUser()
+  }catch(err){
+    console.error('Google auth error', err);
+    if(err.code !== 'auth/popup-closed-by-user') toast('Google sign-in failed: ' + (err.message||err.code), 'error');
+  }finally{
+    if(btn) btn.disabled = false;
+  }
+}
+document.getElementById('google-auth-btn').addEventListener('click', handleGoogleAuth);
+
+document.getElementById('forgot-link').addEventListener('click', async e=>{
   e.preventDefault();
-  if(isSuperAdmin()){
-    toast('As admin, use Settings → Manage Users to reset any password.', 'info');
-  } else {
-    toast('Password reset requires an administrator. Please contact your system admin.', 'info');
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  if(!isValidEmail(email)){ toast('Enter your email above first, then click "Forgot password?"', 'info'); return; }
+  try{
+    await fbSendPasswordResetEmail(auth, email);
+    toast('Password reset email sent to ' + email, 'success');
+  }catch(err){
+    toast('Could not send reset email: ' + (err.message||err.code), 'error');
   }
 });
 function enterApp(){
@@ -834,10 +1112,10 @@ function enterApp(){
   } else {
     location.reload();
   }
+  try{ scanUnpaidReminders(false); }catch(e){ console.error('Unpaid reminder scan failed', e); }
 }
 function handleLogout(){
-  localStorage.removeItem(SESSION_KEY);
-  location.reload();
+  fbSignOut(auth).finally(()=> location.reload());
 }
 
 function toggleTheme(){
@@ -1264,10 +1542,23 @@ async function saveStudent(id){
     logActivity(`Added new student "${name}"`);
     ensureFeeRecordsForStudent(newId);
     pushNotification(`New Admission Registered: ${name} (Roll: #${data.roll || 'N/A'})`, 'success');
+    var __admissionInfo = { newId, cls: db.classes.find(c=>c.id===classId), guardianNumber: data.guardianNumber, roll: data.roll, section: data.section };
   }
   pendingPhoto = null;
   saveDB(); closeModal(); toast('Student saved successfully', 'success');
   render();
+  // Fires only after the admission has actually been saved above — per the spec, never before.
+  if(typeof __admissionInfo !== 'undefined'){
+    const cfg = (db.settings && db.settings.notifications) || {};
+    if(cfg.admission !== false){
+      showNotifyPopup({
+        title: 'Admission saved successfully. Send parent notification?',
+        message: notifMessage('admission', {studentName:name, roll:__admissionInfo.roll, className:__admissionInfo.cls?__admissionInfo.cls.name:'', section:__admissionInfo.section}),
+        phone: __admissionInfo.guardianNumber || '',
+        eventKey: `ADMISSION_${__admissionInfo.newId}`, event:'ADMISSION', studentId: __admissionInfo.newId, studentName: name
+      });
+    }
+  }
 }
 function ensureFeeRecordsForStudent(studentId){
   const s = db.students.find(x=>x.id===studentId); if(!s) return;
@@ -1496,11 +1787,24 @@ window.openPaymentModal = function(studentId, year, month) {
     </div>
     <div class="modal-actions" style="flex-wrap:wrap;">
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-ghost" onclick="previewFeeNotification('${rec.id}')">Notify Parent</button>
       <button class="btn btn-primary" onclick="savePayment('${rec.id}')">Save Payment</button>
     </div>
   `;
   openModal(modalHtml, true);
 };
+function previewFeeNotification(recId){
+  const rec = db.feeRecords.find(f=>f.id===recId); if(!rec) return;
+  const s = db.students.find(x=>x.id===rec.studentId); if(!s) return;
+  const status = (document.querySelector('input[name="p-status-radio"]:checked')||{}).value || rec.status;
+  const amount = Number(document.getElementById('p-amount')?.value) || rec.amount || 0;
+  const paid = Number(document.getElementById('p-paid')?.value) || rec.paidAmount || 0;
+  let message, event, title;
+  if(status==='paid'){ event='FEE_PAID'; title='Fee marked as Paid. Would you like to notify the parent?'; message = notifMessage('paid', {studentName:s.name, month:MONTHS[rec.month], year:rec.year, paidAmount:paid}); }
+  else if(status==='partial'){ event='FEE_PARTIAL'; title='Fee marked as Partial. Would you like to notify the parent?'; message = notifMessage('partial', {studentName:s.name, month:MONTHS[rec.month], year:rec.year, paidAmount:paid, remaining:Math.max(0, amount-paid)}); }
+  else { event='FEE_UNPAID'; title='Fee is Unpaid. Would you like to notify the parent?'; message = notifMessage('unpaid', {studentName:s.name, month:MONTHS[rec.month], year:rec.year, amount}); }
+  showNotifyPopup({ title, message, phone: s.guardianNumber || s.phone || '', eventKey: `${event}_${rec.studentId}_${rec.month}_${rec.year}`, event, studentId:s.id, studentName:s.name, month:rec.month, year:rec.year });
+}
 
 window.renderMonthlyFees = function() {
   const year = state.selectedYear;
@@ -1572,9 +1876,17 @@ async function savePayment(recId){
   const s = db.students.find(x => x.id === rec.studentId);
   logActivity(`Recorded ${rec.status} payment of ${fmtMoney(rec.paidAmount)} for ${s?.name} — ${MONTHS[rec.month]} ${rec.year}`);
   pushNotification(`Fee Updated: ${s?.name} paid ${fmtMoney(rec.paidAmount)} for ${MONTHS[rec.month]} ${rec.year} via ${rec.paymentMethod} [Status: ${rec.status.toUpperCase()}]`, 'success');
-  
+
   saveDB(); closeModal(); toast('Payment saved successfully', 'success');
   render();
+
+  // Fires only after the fee record has actually been saved above.
+  try{
+    if(s) promptFeeNotification(rec, s);
+  }catch(e){
+    console.error('Fee notification popup failed', e);
+    toast('Payment saved successfully, but the parent notification popup could not be shown.', 'error');
+  }
 }
 
 function printReceipt(recId){
@@ -1613,8 +1925,7 @@ function printReceipt(recId){
 function whatsappReceipt(recId){
   const rec = db.feeRecords.find(f=>f.id===recId); const s = db.students.find(x=>x.id===rec.studentId);
   const msg = `Fee Receipt — ${db.settings.instituteName}\nStudent: ${s.name}\nMonth: ${MONTHS[rec.month]} ${rec.year}\nAmount Paid: ${fmtMoney(rec.paidAmount)}\nStatus: ${rec.status.toUpperCase()}\nReceipt No: ${rec.receiptNo||'—'}\nThank you!`;
-  const phone = (s.guardianNumber||s.phone||'').replace(/\D/g,'');
-  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(msg), '_blank');
+  window.open(waLink(s.guardianNumber||s.phone||'', msg), '_blank');
 }
 
 /* ================================================================
@@ -1780,8 +2091,33 @@ function renderSettings(){
       <div class="kv-item"><div class="kv-label">Close Modal</div><div class="kv-value mono">Esc</div></div>
     </div>
   </div>
+  <div class="card slide-up" style="margin-top:18px;">
+    <h3 style="font-size:15px; font-weight:700; margin-bottom:4px;">Notification Settings</h3>
+    <div class="section-sub" style="margin-bottom:14px;">Parent Notification Preferences — device-based only. No API, no API key, no backend. Every event opens WhatsApp or SMS with the message pre-filled; you press Send yourself. Institute name always comes from the profile above.</div>
+    <div class="grid2">
+      <div>
+        <div class="flex-between" style="padding:8px 0;"><span style="font-size:13px;">Admission Notifications</span><div class="toggle-switch ${st.notifications.admission?'on':''}" onclick="this.classList.toggle('on')" id="notif-admission-toggle"><div class="toggle-knob"></div></div></div>
+        <div class="flex-between" style="padding:8px 0; border-top:1px solid var(--divider);"><span style="font-size:13px;">Paid Fee Notifications</span><div class="toggle-switch ${st.notifications.paid?'on':''}" onclick="this.classList.toggle('on')" id="notif-paid-toggle"><div class="toggle-knob"></div></div></div>
+        <div class="flex-between" style="padding:8px 0; border-top:1px solid var(--divider);"><span style="font-size:13px;">Partial Fee Notifications</span><div class="toggle-switch ${st.notifications.partial?'on':''}" onclick="this.classList.toggle('on')" id="notif-partial-toggle"><div class="toggle-knob"></div></div></div>
+        <div class="flex-between" style="padding:8px 0; border-top:1px solid var(--divider);"><span style="font-size:13px;">Unpaid Fee Reminders</span><div class="toggle-switch ${st.notifications.unpaid?'on':''}" onclick="this.classList.toggle('on')" id="notif-unpaid-toggle"><div class="toggle-knob"></div></div></div>
+      </div>
+      <div>
+        <div class="flex-between" style="padding:8px 0;"><span style="font-size:13px;">Show WhatsApp option</span><div class="toggle-switch ${st.notifications.showWhatsApp?'on':''}" onclick="this.classList.toggle('on')" id="notif-whatsapp-toggle"><div class="toggle-knob"></div></div></div>
+        <div class="flex-between" style="padding:8px 0; border-top:1px solid var(--divider);"><span style="font-size:13px;">Show SMS option</span><div class="toggle-switch ${st.notifications.showSMS?'on':''}" onclick="this.classList.toggle('on')" id="notif-sms-toggle"><div class="toggle-knob"></div></div></div>
+        <div class="text-muted" style="font-size:11px; padding:10px 0 0;">Turning an option off just hides that button from the notification popup — both work entirely through your device's own WhatsApp/SMS apps.</div>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; margin-top:14px; flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="saveNotificationSettings()">Save Notification Settings</button>
+      <button class="btn btn-ghost" onclick="scanUnpaidReminders(true)">Check Unpaid Reminders Now</button>
+    </div>
+    <h3 style="font-size:14px; font-weight:700; margin:20px 0 8px;">Recent Parent Notifications</h3>
+    <div id="parent-notif-history-wrap"></div>
+
+  </div>
   ${isSuperAdmin() ? renderAdminPanelHtml() : ''}`;
   document.getElementById('view-container').innerHTML = html;
+  renderParentNotificationHistory();
   if(isSuperAdmin()) renderUsersTable();
 }
 
@@ -1818,8 +2154,8 @@ function renderAdminPanelHtml(){
     <div class="card slide-up">
       <h3 style="font-size:15px; font-weight:700; margin-bottom:16px;">Platform Data</h3>
       <div class="flex-between" style="padding:12px 0;">
-        <div><div style="font-weight:600; font-size:13.5px;">Total Registered Users</div><div class="text-muted" style="font-size:11.5px;">Everyone with an account on this browser</div></div>
-        <div style="font-weight:800; font-size:18px;">${loadUsersIndex().length}</div>
+        <div><div style="font-weight:600; font-size:13.5px;">Total Registered Users</div><div class="text-muted" style="font-size:11.5px;">Everyone with a FeeFlow Pro cloud account</div></div>
+        <div style="font-weight:800; font-size:18px;" id="total-users-count">…</div>
       </div>
       <div class="flex-between" style="padding:12px 0; border-top:1px solid var(--divider);">
         <div><div style="font-weight:600; font-size:13.5px;">Backup All Platform Data</div><div class="text-muted" style="font-size:11.5px;">Exports every user account + their records</div></div>
@@ -1839,11 +2175,17 @@ function renderAdminPanelHtml(){
   </div>`;
 }
 
-function renderUsersTable(){
+async function renderUsersTable(){
   const wrap = document.getElementById('users-table-wrap');
   if(!wrap) return;
-  const users = loadUsersIndex();
-  const session = (()=>{ try{ return JSON.parse(localStorage.getItem(SESSION_KEY)); }catch(e){ return null; } })();
+  wrap.innerHTML = '<div class="text-muted" style="font-size:12.5px; padding:10px 0;">Loading users…</div>';
+  let users;
+  try{ users = await fetchUsersDirectory(); }
+  catch(e){ console.error('Failed to load users directory', e); wrap.innerHTML = '<div class="text-muted" style="font-size:12.5px; padding:10px 0;">Could not load users.</div>'; return; }
+
+  const countEl = document.getElementById('total-users-count');
+  if(countEl) countEl.textContent = users.length;
+
   wrap.innerHTML = `
   <div style="overflow-x:auto;">
   <table style="width:100%; border-collapse:collapse; font-size:13px;">
@@ -1853,13 +2195,13 @@ function renderUsersTable(){
     <tbody>
     ${users.map(u=>`
       <tr style="border-bottom:1px solid var(--divider);">
-        <td style="padding:8px 6px;">${escapeHtml(u.email)}${session && session.email===u.email ? ' <span class="badge" style="font-size:10px;">You</span>':''}</td>
+        <td style="padding:8px 6px;">${escapeHtml(u.email)}${currentUid===u.uid ? ' <span class="badge" style="font-size:10px;">You</span>':''}</td>
         <td style="padding:8px 6px;">${escapeHtml(u.name||'—')}</td>
         <td style="padding:8px 6px; text-transform:capitalize;">${escapeHtml(u.role||'user')}</td>
         <td style="padding:8px 6px;">${fmtDate(new Date(u.createdAt).toISOString().slice(0,10))}</td>
         <td style="padding:8px 6px; white-space:nowrap;">
-          <button class="btn btn-ghost btn-sm" onclick="openResetUserPasswordModal('${escapeHtml(u.email)}')">Reset Password</button>
-          ${u.email!=='admin@feeflowpro.com' ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger);" onclick="deleteUserAccount('${escapeHtml(u.email)}')">Delete</button>` : ''}
+          <button class="btn btn-ghost btn-sm" onclick="confirmResetUserPassword('${escapeHtml(u.email)}')">Reset Password</button>
+          ${u.email!=='admin@feeflowpro.com' ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger);" onclick="deleteUserAccount('${escapeHtml(u.uid)}','${escapeHtml(u.email)}')">Delete</button>` : ''}
         </td>
       </tr>`).join('')}
     </tbody>
@@ -1900,68 +2242,84 @@ function saveAdminBranding(){
   renderSettings();
 }
 
-function openResetUserPasswordModal(email){
-  openModal(`
-    <div class="modal-head"><h3>Reset Password</h3><button class="close-x" onclick="closeModal()">✕</button></div>
-    <div class="text-muted" style="font-size:12.5px; margin-bottom:10px;">Set a new password for <b>${escapeHtml(email)}</b>. They will use this new password next time they sign in.</div>
-    <div class="field"><label>New Password</label><input type="password" id="reset-pw-new" placeholder="At least 6 characters"></div>
-    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="confirmResetUserPassword('${escapeHtml(email)}')">Update Password</button></div>
-  `);
-}
-function confirmResetUserPassword(email){
-  const pw = document.getElementById('reset-pw-new').value;
-  if(!passwordStrengthOK(pw)){ toast('Password must be at least 6 characters', 'error'); return; }
-  const users = loadUsersIndex();
-  const rec = users.find(u=>u.email===email);
-  if(!rec){ toast('User not found', 'error'); return; }
-  rec.password = pw;
-  saveUsersIndex(users);
-  // keep the per-user tenant DB's own admin.password field in sync, without touching any other data
+/* Firebase's client SDK can only change the CURRENTLY signed-in user's own
+   password — an admin cannot set another user's password directly without
+   a server (Cloud Functions + Admin SDK). The secure, correct client-side
+   equivalent is to email that user a reset link. */
+async function confirmResetUserPassword(email){
   try{
-    const key = userDataKey(email);
-    const raw = localStorage.getItem(key);
-    if(raw){ const userDb = JSON.parse(raw); if(userDb.admin){ userDb.admin.password = pw; localStorage.setItem(key, JSON.stringify(userDb)); } }
-  }catch(e){}
-  closeModal();
-  toast('Password reset for ' + email, 'success');
-  renderUsersTable();
+    await fbSendPasswordResetEmail(auth, email);
+    toast('Password reset email sent to ' + email, 'success');
+  }catch(err){
+    toast('Could not send reset email: ' + (err.message||err.code), 'error');
+  }
 }
-function deleteUserAccount(email){
+/* Deletes this user's cloud data + directory listing. Their Firebase Auth
+   login record itself can only be deleted by a server (Cloud Functions +
+   Admin SDK) — removing it here would require exposing admin credentials
+   in client code, which is not secure and is intentionally not done. */
+async function deleteUserAccount(uidToDelete, email){
   if(!confirm('Delete the account for ' + email + '? This permanently removes their students, fee records and settings.')) return;
-  let users = loadUsersIndex();
-  users = users.filter(u=>u.email!==email);
-  saveUsersIndex(users);
-  localStorage.removeItem(userDataKey(email));
-  toast('Account deleted', 'success');
-  renderUsersTable();
+  try{
+    await fsDeleteDoc(fsdoc(dbFs, 'users', uidToDelete));
+    await fsDeleteDoc(fsdoc(dbFs, 'users_directory', uidToDelete));
+    toast('Account data deleted', 'success');
+    renderUsersTable();
+  }catch(err){
+    console.error('Delete account failed', err);
+    toast('Could not delete account: ' + err.message, 'error');
+  }
 }
-function adminBackupAll(){
-  const users = loadUsersIndex();
-  const data = {};
-  users.forEach(u=>{ const raw = localStorage.getItem(userDataKey(u.email)); if(raw) data[u.email] = JSON.parse(raw); });
-  const payload = { type:'feeflow-full-backup', exportedAt: Date.now(), siteSettings: loadSiteSettings(), users, data };
-  const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'feeflowpro_full_backup_'+todayStr()+'.json'; a.click();
-  toast('Full platform backup downloaded', 'success');
+async function adminBackupAll(){
+  try{
+    const users = await fetchUsersDirectory();
+    const data = {};
+    await Promise.all(users.map(async u=>{
+      const snap = await fsGetDoc(fsdoc(dbFs, 'users', u.uid));
+      if(snap.exists()) data[u.email] = snap.data();
+    }));
+    const payload = { type:'feeflow-full-backup', exportedAt: Date.now(), siteSettings: loadSiteSettings(), users, data };
+    const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'feeflowpro_full_backup_'+todayStr()+'.json'; a.click();
+    toast('Full platform backup downloaded', 'success');
+  }catch(err){
+    console.error('Backup failed', err);
+    toast('Could not create backup: ' + err.message, 'error');
+  }
 }
 function adminRestoreAll(file){
   if(!file) return;
-  if(!confirm('This will overwrite ALL user accounts and data on this device with the backup file. Continue?')) return;
+  if(!confirm('This will overwrite matching user accounts and data in the cloud database with the backup file. Continue?')) return;
   const reader = new FileReader();
-  reader.onload = e=>{
+  reader.onload = async e=>{
     try{
       const parsed = JSON.parse(e.target.result);
       if(!parsed.users || !parsed.data){ toast('Invalid platform backup file', 'error'); return; }
-      saveUsersIndex(parsed.users);
       if(parsed.siteSettings) saveSiteSettings(parsed.siteSettings);
-      Object.keys(parsed.data).forEach(email=>{
-        localStorage.setItem(userDataKey(email), JSON.stringify(parsed.data[email]));
-      });
+      await Promise.all(parsed.users.map(async u=>{
+        if(!u.uid) return; // uid is required to know which cloud document to write
+        await fsSetDoc(fsdoc(dbFs, 'users_directory', u.uid), { email:u.email, name:u.name, role:u.role, createdAt:u.createdAt });
+        if(parsed.data[u.email]) await fsSetDoc(fsdoc(dbFs, 'users', u.uid), parsed.data[u.email]);
+      }));
       toast('Platform data restored successfully. Reloading…', 'success');
       setTimeout(()=>location.reload(), 1200);
-    }catch(err){ toast('Failed to parse backup file', 'error'); }
+    }catch(err){ console.error('Restore failed', err); toast('Failed to restore backup file: ' + err.message, 'error'); }
   };
   reader.readAsText(file);
+}
+function saveNotificationSettings(){
+  db.settings.notifications = {
+    admission: document.getElementById('notif-admission-toggle').classList.contains('on'),
+    paid: document.getElementById('notif-paid-toggle').classList.contains('on'),
+    partial: document.getElementById('notif-partial-toggle').classList.contains('on'),
+    unpaid: document.getElementById('notif-unpaid-toggle').classList.contains('on'),
+    showWhatsApp: document.getElementById('notif-whatsapp-toggle').classList.contains('on'),
+    showSMS: document.getElementById('notif-sms-toggle').classList.contains('on')
+  };
+  logActivity('Updated notification settings');
+  saveDB();
+  toast('Notification settings saved', 'success');
+  renderSettings();
 }
 async function saveSettings(){
   Object.assign(db.settings, {
@@ -2011,42 +2369,72 @@ function openPasswordModal(){
 }
 async function changePassword(){
   const cur = document.getElementById('pw-current').value; const nw = document.getElementById('pw-new').value;
-  if(cur!==db.admin.password){ toast('Current password is incorrect', 'error'); return; }
   if(!passwordStrengthOK(nw)){ toast('New password must be at least 6 characters', 'error'); return; }
-  db.admin.password = nw; saveDB();
-  const session = currentUserRecord();
-  if(session){
-    const users = loadUsersIndex();
-    const rec = users.find(u=>u.email===session.email);
-    if(rec){ rec.password = nw; saveUsersIndex(users); }
+  const fbUser = auth.currentUser;
+  if(!fbUser){ toast('You are not signed in', 'error'); return; }
+  try{
+    const cred = fbEmailAuthProvider.credential(fbUser.email, cur);
+    await fbReauthenticateWithCredential(fbUser, cred);
+    await fbUpdatePassword(fbUser, nw);
+    closeModal(); toast('Password updated', 'success');
+  }catch(err){
+    console.error('Password change failed', err);
+    const map = { 'auth/wrong-password':'Current password is incorrect', 'auth/invalid-credential':'Current password is incorrect', 'auth/weak-password':'New password must be at least 6 characters', 'auth/requires-recent-login':'Please sign out and sign in again, then retry.' };
+    toast(map[err.code] || ('Could not update password: ' + err.message), 'error');
   }
-  closeModal(); toast('Password updated', 'success');
 }
 
 /* ================================================================
    INIT
    ================================================================ */
 async function init(){
-  ensureSeedAdminUser();
+  await primeSiteSettings();
   applySiteBranding();
   document.querySelector('.nav-item[data-view="dashboard"]').classList.add('active');
-  try{
-    const savedSession = localStorage.getItem(SESSION_KEY);
-    if(savedSession){
-      const s = JSON.parse(savedSession);
-      if(s && s.email && findUserRecord(s.email)){
-        loginAsUser(s.email);
-        return;
-      } else {
-        localStorage.removeItem(SESSION_KEY);
+  // Firebase restores the signed-in user automatically on every load — this
+  // is what makes the same account work on any browser/device: as long as
+  // the credentials match, Firebase (not this browser) is the source of truth.
+  fbOnAuthStateChanged(auth, async (fbUser)=>{
+    if(fbUser){
+      try{
+        await loginAsUser(fbUser);
+      }catch(e){
+        console.error('Failed to load account from the cloud', e);
+        toast('Could not load your account from the cloud. Please check your connection.', 'error');
+        document.getElementById('login-screen').style.display='flex';
       }
+    } else {
+      document.getElementById('login-screen').style.display='flex';
     }
-  }catch(e){}
-  document.getElementById('login-screen').style.display='flex';
+  });
 }
 window.addEventListener('resize', ()=>{ document.getElementById('menu-toggle').style.display = window.innerWidth<=900 ? 'flex':'none'; });
 window.dispatchEvent(new Event('resize'));
-init();
+
+/* Boot: wait for the Firebase module script (top of <body>) to expose
+   window.fb, wire its exports into the plain globals this classic script
+   uses everywhere (auth, dbFs, fsdoc, fbSignOut, ...), then start init(). */
+function boot(){
+  const fb = window.fb;
+  auth = fb.auth; dbFs = fb.dbFs;
+  fsdoc = fb.doc; fsGetDoc = fb.getDoc; fsSetDoc = fb.setDoc; fsDeleteDoc = fb.deleteDoc;
+  fsCollection = fb.collection; fsGetDocs = fb.getDocs;
+  fbOnAuthStateChanged = fb.onAuthStateChanged;
+  fbCreateUserWithEmailAndPassword = fb.createUserWithEmailAndPassword;
+  fbSignInWithEmailAndPassword = fb.signInWithEmailAndPassword;
+  fbSignOut = fb.signOut;
+  fbGoogleAuthProvider = fb.GoogleAuthProvider;
+  fbSignInWithPopup = fb.signInWithPopup;
+  fbSendPasswordResetEmail = fb.sendPasswordResetEmail;
+  fbSetPersistence = fb.setPersistence;
+  fbBrowserLocalPersistence = fb.browserLocalPersistence;
+  fbBrowserSessionPersistence = fb.browserSessionPersistence;
+  fbUpdatePassword = fb.updatePassword;
+  fbReauthenticateWithCredential = fb.reauthenticateWithCredential;
+  fbEmailAuthProvider = fb.EmailAuthProvider;
+  init();
+}
+if(window.fb){ boot(); } else { window.addEventListener('fb-ready', boot, {once:true}); }
 
 // Direct event listener binding taake click 100% kaam kare
 document.addEventListener('DOMContentLoaded', () => {
@@ -2064,6 +2452,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
   }
 });
+
 </script>
 </body>
 </html>
