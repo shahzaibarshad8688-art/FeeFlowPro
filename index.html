@@ -327,11 +327,11 @@ tbody tr:hover{background:var(--input-bg);}
     <div class="login-sub" id="auth-sub">Sign in to manage fees, classes &amp; students</div>
     <div class="field">
       <label>Email Address</label>
-      <input type="email" id="login-email" placeholder="admin@feeflowpro.com" value="admin@feeflowpro.com">
+      <input type="email" id="login-email" placeholder="your.email@example.com">
     </div>
     <div class="field">
       <label>Password</label>
-      <input type="password" id="login-password" placeholder="••••••••" value="feeflow123">
+      <input type="password" id="login-password" placeholder="••••••••">
     </div>
     <div id="extra-login-fields">
       <div class="row-between" style="margin-bottom:20px;">
@@ -340,17 +340,17 @@ tbody tr:hover{background:var(--input-bg);}
       </div>
     </div>
     <button class="btn btn-primary" style="width:100%;" id="main-auth-btn" type="button">Sign In Securely</button>
-    <button class="btn btn-ghost" style="width:100%; margin-top:10px;" id="toggle-auth-mode-btn" type="button">Create New Account</button>
-    <div class="row-between" style="margin:16px 0; gap:10px;">
+    <button class="btn btn-ghost" style="display:none;" id="toggle-auth-mode-btn" type="button">Create New Account</button>
+    <div class="row-between" style="display:none;">
       <div style="flex:1; height:1px; background:var(--divider);"></div>
       <span class="text-muted" style="font-size:11.5px;">or</span>
       <div style="flex:1; height:1px; background:var(--divider);"></div>
     </div>
-    <button class="btn btn-ghost" style="width:100%;" id="google-auth-btn" type="button">
+    <button class="btn btn-ghost" style="display:none;" id="google-auth-btn" type="button">
       <svg width="16" height="16" viewBox="0 0 24 24" style="vertical-align:-3px; margin-right:6px;"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.43 3.58v3h3.93c2.3-2.12 3.62-5.24 3.62-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.93-3c-1.09.73-2.5 1.16-4 1.16-3.08 0-5.68-2.08-6.62-4.87H1.32v3.09C3.28 21.3 7.34 24 12 24z"/><path fill="#FBBC05" d="M5.38 14.38A7.2 7.2 0 0 1 5 12c0-.83.14-1.63.38-2.38V6.53H1.32A11.98 11.98 0 0 0 0 12c0 1.93.46 3.76 1.32 5.47l4.06-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.44-3.44C17.94 1.19 15.24 0 12 0 7.34 0 3.28 2.7 1.32 6.53l4.06 3.09C6.32 6.83 8.92 4.75 12 4.75z"/></svg>
       Continue with Google
     </button>
-    <div class="login-hint" id="login-hint-text">Demo credentials are pre-filled — just click Sign In.<br>Your account works on any device — sign in with the same email &amp; password anywhere.</div>
+    <div class="login-hint" id="login-hint-text">Access is by invitation only. Sign in with the email &amp; password given to you by the administrator — works on any device.</div>
   </div>
   <div class="site-footer" style="margin-top:26px; background:none; border:none;">
     <div class="dev-credit">
@@ -458,7 +458,7 @@ tbody tr:hover{background:var(--input-bg);}
      Uses the official Firebase Modular (v10) SDK loaded as an ES module.
      ================================================================ -->
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { initializeApp, getApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import {
     getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
     signOut, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail,
@@ -466,7 +466,7 @@ tbody tr:hover{background:var(--input-bg);}
     updatePassword, reauthenticateWithCredential, EmailAuthProvider
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import {
-    getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, enableIndexedDbPersistence
+    getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch, enableIndexedDbPersistence
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   /* Firebase project: FeeFlow Pro (feeflow-pro).
@@ -491,8 +491,14 @@ tbody tr:hover{background:var(--input-bg);}
   // onclick="..." handlers throughout the UI need it to stay that way so
   // they keep resolving against window. We hand the Firebase pieces it
   // needs off on `window.fb`, then signal that they're ready.
+  // Second, separate auth instance: lets the admin create a client's login
+  // without being signed out of the admin session.
+  const getSecondaryAuth = ()=>{
+    let a; try{ a = getApp('secondary'); }catch(e){ a = initializeApp(firebaseConfig, 'secondary'); }
+    return getAuth(a);
+  };
   window.fb = {
-    app, auth, dbFs, doc, getDoc, setDoc, deleteDoc, collection, getDocs,
+    app, auth, dbFs, doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch, getSecondaryAuth,
     onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
     signOut, GoogleAuthProvider, signInWithPopup, sendPasswordResetEmail,
     setPersistence, browserLocalPersistence, browserSessionPersistence,
@@ -508,7 +514,7 @@ tbody tr:hover{background:var(--input-bg);}
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 // Populated once window.fb (see module script above) is ready — see boot() near the bottom.
-let auth, dbFs, fsdoc, fsGetDoc, fsSetDoc, fsDeleteDoc, fsCollection, fsGetDocs;
+let auth, dbFs, fsdoc, fsGetDoc, fsSetDoc, fsDeleteDoc, fsCollection, fsGetDocs, fsWriteBatch;
 let fbOnAuthStateChanged, fbCreateUserWithEmailAndPassword, fbSignInWithEmailAndPassword,
     fbSignOut, fbGoogleAuthProvider, fbSignInWithPopup, fbSendPasswordResetEmail,
     fbSetPersistence, fbBrowserLocalPersistence, fbBrowserSessionPersistence,
@@ -546,25 +552,103 @@ let saveDebounceTimer = null;
 
 function userDocRef(uid){ return fsdoc(dbFs, 'users', uid || currentUid); }
 
-async function loadDBFromCloud(uid){
+/* ---- Sharded cloud storage ----------------------------------------------
+   One Firestore document is limited to 1 MB. A school with 1000+ students and
+   12000+ monthly fee records is far bigger, so the database is split:
+     users/{uid}              -> small "core" (classes, settings, logs ...)
+     users/{uid}/parts/{id}   -> students / feeRecords / history in chunks
+   Only the chunks that actually changed are re-written on every save. */
+const SHARD_KEYS = ['students','feeRecords','parentNotifications'];
+const SHARD_MAX = 240000;            // characters per chunk (stays far below 1 MB even for Urdu text)
+let lastSaved = {};
+let persistRunning = false, persistAgain = false;
+
+function buildParts(d){
+  const core = Object.assign({}, d); const parts = {}; const counts = {};
+  SHARD_KEYS.forEach(k=>{
+    const arr = Array.isArray(d[k]) ? d[k] : []; delete core[k];
+    let cur = [], len = 2, n = 0;
+    const flush = ()=>{ parts[k+'_'+n] = JSON.stringify(cur); n++; cur = []; len = 2; };
+    arr.forEach(it=>{ const str = JSON.stringify(it); if(cur.length && len + str.length + 1 > SHARD_MAX) flush(); cur.push(it); len += str.length + 1; });
+    if(cur.length) flush();
+    counts[k] = n;
+  });
+  return { core: JSON.stringify(core), parts, counts };
+}
+async function fetchUserDB(uid){
   const snap = await fsGetDoc(userDocRef(uid));
-  if(snap.exists()){ db = snap.data(); migrateDB(); return; }
-  db = seedDB();
+  if(!snap.exists()) return null;
+  const d = snap.data();
+  if(d.format !== 2) return { obj:d, legacy:true, cache:{} };   // old single-document format
+  const core = JSON.parse(d.core);
+  const cache = { __main: d.core + '|' + JSON.stringify(d.counts||{}) };
+  const ps = await fsGetDocs(fsCollection(dbFs, 'users', uid, 'parts')); const map = {};
+  ps.docs.forEach(x=>{ map[x.id] = x.data().json; cache[x.id] = x.data().json; });
+  SHARD_KEYS.forEach(k=>{
+    let arr = []; const n = (d.counts && d.counts[k]) || 0;
+    for(let i=0;i<n;i++){ const j = map[k+'_'+i]; if(j) arr = arr.concat(JSON.parse(j)); }
+    core[k] = arr;
+  });
+  return { obj:core, legacy:false, cache };
+}
+async function persistDB(uid, obj, cache){
+  const full = JSON.stringify(obj);
+  if(new TextEncoder().encode(full).length < 850000){
+    // Normal school: ONE document, exactly like the original app (works with any Firestore rules).
+    const old = Object.keys(cache).filter(id=>id.indexOf('__')!==0);
+    if(cache.__main !== 'L|'+full){ await fsSetDoc(userDocRef(uid), JSON.parse(full)); }
+    for(let i=0;i<old.length;i+=400){
+      const bt = fsWriteBatch(dbFs); old.slice(i,i+400).forEach(id=>bt.delete(fsdoc(dbFs,'users',uid,'parts',id))); await bt.commit();
+    }
+    Object.keys(cache).forEach(k=>delete cache[k]); cache.__main = 'L|'+full; return;
+  }
+  // Very large school (1000+ students with many fee records): split across several documents.
+  const { core, parts, counts } = buildParts(obj);
+  const ops = [];
+  Object.keys(parts).forEach(id=>{ if(cache[id] !== parts[id]) ops.push({set:id}); });
+  Object.keys(cache).forEach(id=>{ if(id !== '__main' && !(id in parts)) ops.push({del:id}); });
+  for(let i=0;i<ops.length;i+=400){
+    const batch = fsWriteBatch(dbFs);
+    ops.slice(i,i+400).forEach(o=>{
+      if(o.set) batch.set(fsdoc(dbFs,'users',uid,'parts',o.set), {json:parts[o.set]});
+      else batch.delete(fsdoc(dbFs,'users',uid,'parts',o.del));
+    });
+    await batch.commit();
+  }
+  const mainSig = core + '|' + JSON.stringify(counts);
+  if(cache.__main !== mainSig){ await fsSetDoc(userDocRef(uid), { format:2, core, counts, updatedAt:Date.now() }); }
+  Object.keys(cache).forEach(k=>delete cache[k]);
+  Object.keys(parts).forEach(id=>{ cache[id] = parts[id]; });
+  cache.__main = mainSig;
+}
+async function loadDBFromCloud(uid){
+  const r = await fetchUserDB(uid);
+  if(r){
+    db = r.obj; lastSaved = r.cache; migrateDB();
+    if(r.legacy){ lastSaved = { __main: 'L|'+JSON.stringify(db) }; }
+    return;
+  }
+  lastSaved = {};
+  db = freshUserDB((directoryCache && directoryCache.email) || '', directoryCache && directoryCache.name);
   migrateDB();
-  await fsSetDoc(userDocRef(uid), db);
+  await persistDB(uid, db, lastSaved);
 }
 
 function saveDB(showToast){
-  // Optimistic UI: the caller already mutated `db` in memory, so render()
-  // reflects the change instantly. The Firestore write is debounced so
-  // rapid successive edits don't fire a request per keystroke/click.
+  // Optimistic UI: the caller already mutated `db`; the cloud write is debounced
+  // and only changed chunks are sent.
   clearTimeout(saveDebounceTimer);
-  saveDebounceTimer = setTimeout(()=>{
-    if(!currentUid) return;
-    fsSetDoc(userDocRef(currentUid), db)
-      .then(()=>{ if(showToast) toast('Changes saved to the cloud', 'success'); })
-      .catch(e=>{ console.error('Cloud save failed', e); toast('Could not save changes to the cloud', 'error'); });
-  }, 250);
+  saveDebounceTimer = setTimeout(()=>runPersist(showToast), 250);
+}
+async function runPersist(showToast){
+  if(!currentUid) return;
+  if(persistRunning){ persistAgain = true; return; }
+  persistRunning = true;
+  try{
+    await persistDB(currentUid, db, lastSaved);
+    if(showToast) toast('Changes saved to the cloud', 'success');
+  }catch(e){ console.error('Cloud save failed', e); toast('Could not save changes to the cloud', 'error'); }
+  finally{ persistRunning = false; if(persistAgain){ persistAgain = false; saveDB(); } }
 }
 function snapshotForUndo(){
   try{
@@ -838,7 +922,7 @@ function toast(msg, type='info'){
   const icons = {success:'<path d="M20 6L9 17l-5-5"/>', error:'<path d="M18 6L6 18M6 6l12 12"/>', info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>'};
   el.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${icons[type]||icons.info}</svg><span>${escapeHtml(msg)}</span>`;
   root.appendChild(el);
-  setTimeout(()=>{ el.style.animation='fadeIn .3s reverse'; setTimeout(()=>el.remove(), 280); }, 3200);
+  setTimeout(()=>{ el.style.animation='fadeIn .3s reverse'; setTimeout(()=>el.remove(), 280); }, Math.max(3200, String(msg).length*60));
 }
 function logActivity(text){
   db.activityLog.unshift({id:uid('LOG'), text, ts:Date.now()});
@@ -895,7 +979,7 @@ async function fetchUsersDirectory(){
 function isValidEmail(email){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email); }
 function passwordStrengthOK(pass){ return !!pass && pass.length>=6; }
 function currentUserRecord(){ return directoryCache; }
-function isSuperAdmin(){ return !!(directoryCache && directoryCache.role === 'admin'); }
+function isSuperAdmin(){ return !!(directoryCache && (directoryCache.role === 'admin' || isOwnerEmail(directoryCache.email))); }
 function freshUserDB(email, name){
   return {
     admin:{email, password:'', name: name || (email.split('@')[0])},
@@ -940,6 +1024,7 @@ function applySiteBranding(){
   if(site.accent){
     document.documentElement.style.setProperty('--accent-a', site.accent);
   }
+  if(typeof applyClientBrand === 'function') applyClientBrand();   // a client's own branding wins inside their dashboard
 }
 
 function toggleAuthMode() {
@@ -976,22 +1061,45 @@ async function ensureDirectoryEntry(fbUser){
   const ref = fsdoc(dbFs, 'users_directory', fbUser.uid);
   let snap = await fsGetDoc(ref);
   if(!snap.exists()){
-    const role = fbUser.email === 'admin@feeflowpro.com' ? 'admin' : 'user';
-    const entry = { email: fbUser.email, name: fbUser.displayName || fbUser.email.split('@')[0], role, createdAt: Date.now() };
+    // Self-created entries are always "user" and NOT approved — only the admin can approve.
+    const entry = { email: fbUser.email, name: fbUser.displayName || fbUser.email.split('@')[0], role:'user', approved:false, createdAt: Date.now() };
     await fsSetDoc(ref, entry);
     snap = await fsGetDoc(ref);
   }
-  return Object.assign({uid: fbUser.uid}, snap.data());
+  const d = Object.assign({uid: fbUser.uid}, snap.data());
+  if(isOwnerEmail(d.email || fbUser.email) && (d.role !== 'admin' || d.approved !== true)){
+    d.role = 'admin'; d.approved = true;
+    try{ await fsSetDoc(ref, { role:'admin', approved:true }, { merge:true }); }
+    catch(e){ console.warn('Could not repair owner entry in the cloud (the app still treats you as admin)', e); }
+  }
+  return d;
 }
 
 /* Called once Firebase Auth confirms a signed-in user — fresh sign-in,
    fresh sign-up, Google sign-in, or an existing cloud session restored
    automatically (works on any device/browser, not just this one). */
+/* The owner's own login is ALWAYS admin + approved, whatever the directory entry says. */
+const OWNER_EMAILS = ['shahzaibarshad8688@gmail.com'];
+function isOwnerEmail(e){ return !!e && OWNER_EMAILS.includes(String(e).trim().toLowerCase()); }
+/* Accounts created before the approval feature have no "approved" field at all —
+   they keep their access. New self-sign-ups are written with approved:false, and
+   the admin's Block button writes approved:false, so those are still refused. */
+function isApprovedEntry(d){ return !!d && (d.approved === true || d.approved === undefined || d.role === 'admin' || isOwnerEmail(d.email)); }
+async function denyAccess(){
+  try{ await fbSignOut(auth); }catch(e){}
+  currentUid = null; directoryCache = null;
+  document.getElementById('login-screen').style.display = 'flex';
+  const h = document.getElementById('login-hint-text');
+  if(h) h.textContent = 'Your account is not approved yet. Please contact the administrator to activate your access.';
+  toast('Access not approved yet. Contact the administrator.', 'error');
+}
 async function loginAsUser(fbUser){
   currentUid = fbUser.uid;
   directoryCache = await ensureDirectoryEntry(fbUser);
+  if(!isApprovedEntry(directoryCache)){ await denyAccess(); return; }
   await loadDBFromCloud(fbUser.uid);
   enterApp();
+  startAccessWatch();
 }
 
 async function setRememberMePersistence(){
@@ -1426,6 +1534,7 @@ function renderStudents(){
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
       <input type="file" id="csv-import" accept=".csv" style="display:none;" onchange="importCSV(this.files[0])">
       <button class="btn btn-ghost" onclick="document.getElementById('csv-import').click()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg> Bulk Import</button>
+      <button class="btn btn-ghost" onclick="openImportWizard()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M12 18v-6M9 15l3-3 3 3"/></svg> Import Wizard</button>
       <button class="btn btn-ghost" onclick="exportStudentsCSV()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg> Export CSV</button>
       <button class="btn btn-primary" onclick="openStudentModal()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg> Add Student (N)</button>
     </div>
@@ -2115,7 +2224,7 @@ function renderSettings(){
     <div id="parent-notif-history-wrap"></div>
 
   </div>
-  ${isSuperAdmin() ? renderAdminPanelHtml() : ''}`;
+  ${isSuperAdmin() ? renderAdminPanelHtml() : renderMyBrandingHtml()}`;
   document.getElementById('view-container').innerHTML = html;
   renderParentNotificationHistory();
   if(isSuperAdmin()) renderUsersTable();
@@ -2169,10 +2278,68 @@ function renderAdminPanelHtml(){
     </div>
   </div>
   <div class="card slide-up" style="margin-top:18px;">
+    <h3 style="font-size:15px; font-weight:700; margin-bottom:4px;">Create Client Account</h3>
+    <div class="section-sub" style="margin-bottom:14px;">Create a login for a school/college. It is approved automatically — send them the email &amp; password. Only accounts you create or approve can use the software.</div>
+    <div class="grid3">
+      <div class="field"><label>Client Email (login)</label><input type="email" id="cc-email" autocomplete="off"></div>
+      <div class="field"><label>Password (min 6 characters)</label><input type="text" id="cc-pass" autocomplete="off"></div>
+      <div class="field"><label>School / College Name</label><input type="text" id="cc-name" autocomplete="off"></div>
+    </div>
+    <button class="btn btn-primary" id="cc-btn" onclick="adminCreateClient()">Create Client Account</button>
+  </div>
+  <div class="card slide-up" style="margin-top:18px;">
     <h3 style="font-size:15px; font-weight:700; margin-bottom:4px;">Manage Users</h3>
     <div class="section-sub" style="margin-bottom:14px;">Reset passwords or remove accounts. Each user's dashboard and records stay fully separate from yours.</div>
     <div id="users-table-wrap"></div>
+  </div>
+  <div class="card slide-up" style="margin-top:18px;">
+    <h3 style="font-size:15px; font-weight:700; margin-bottom:4px;">Firestore Security Rules</h3>
+    <div class="section-sub" style="margin-bottom:12px;">If “Create Client Account” or “Manage Users” says <b>Missing or insufficient permissions</b>, the rules in your Firebase project are outdated. Click <b>Copy Rules</b>, then open Firebase Console → Firestore Database → <b>Rules</b>, select everything, paste, and press <b>Publish</b>. Wait 1 minute, then refresh this page.</div>
+    <button class="btn btn-ghost btn-sm" onclick="copyFirestoreRules()">Copy Rules</button>
   </div>`;
+}
+const FIRESTORE_RULES_TEXT = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isOwner()  { return signedIn() && request.auth.token.email == 'shahzaibarshad8688@gmail.com'; }
+    function hasDir()   { return exists(/databases/$(database)/documents/users_directory/$(request.auth.uid)); }
+    function myDir()    { return get(/databases/$(database)/documents/users_directory/$(request.auth.uid)).data; }
+    function isAdmin()  { return isOwner() || (signedIn() && hasDir() && myDir().role == 'admin'); }
+    function isApproved() { return isAdmin() || (signedIn() && hasDir() && myDir().get('approved', false) == true); }
+
+    // Who is allowed in. Nobody can approve or promote themselves; only the admin can.
+    match /users_directory/{uid} {
+      allow read:   if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid
+                        && request.resource.data.role == 'user'
+                        && request.resource.data.approved == false);
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
+                        && request.resource.data.role == resource.data.role
+                        && request.resource.data.get('approved', false) == resource.data.get('approved', false));
+      allow delete: if isAdmin();
+    }
+
+    // Each school's data: only that approved school (and the admin).
+    match /users/{uid} {
+      allow read, write: if (signedIn() && request.auth.uid == uid && isApproved()) || isAdmin();
+    }
+    match /users/{uid}/{document=**} {
+      allow read, write: if (signedIn() && request.auth.uid == uid && isApproved()) || isAdmin();
+    }
+
+    // Website branding: public to read (login page), only admin can change.
+    match /site/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}`;
+function copyFirestoreRules(){
+  const done=()=>toast('Rules copied — paste them in Firebase Console → Firestore → Rules, then Publish','success');
+  try{ navigator.clipboard.writeText(FIRESTORE_RULES_TEXT).then(done,()=>{ throw 0; }); }
+  catch(e){ const t=document.createElement('textarea'); t.value=FIRESTORE_RULES_TEXT; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); done(); }catch(_){ toast('Could not copy automatically','error'); } t.remove(); }
 }
 
 async function renderUsersTable(){
@@ -2181,7 +2348,7 @@ async function renderUsersTable(){
   wrap.innerHTML = '<div class="text-muted" style="font-size:12.5px; padding:10px 0;">Loading users…</div>';
   let users;
   try{ users = await fetchUsersDirectory(); }
-  catch(e){ console.error('Failed to load users directory', e); wrap.innerHTML = '<div class="text-muted" style="font-size:12.5px; padding:10px 0;">Could not load users.</div>'; return; }
+  catch(e){ console.error('Failed to load users directory', e); wrap.innerHTML = `<div style="padding:12px 14px; border-radius:12px; background:rgba(251,113,133,.12); border:1px solid rgba(251,113,133,.3); font-size:12.5px; line-height:1.6;"><b style="color:var(--danger);">Could not load users — Firestore rules need updating.</b><br>Scroll down to <b>Firestore Security Rules</b>, press <b>Copy Rules</b>, paste them in Firebase Console → Firestore Database → Rules, press <b>Publish</b>, wait 1 minute and refresh.<br><button class="btn btn-ghost btn-sm" style="margin-top:8px;" onclick="copyFirestoreRules()">Copy Rules</button></div>`; return; }
 
   const countEl = document.getElementById('total-users-count');
   if(countEl) countEl.textContent = users.length;
@@ -2190,7 +2357,7 @@ async function renderUsersTable(){
   <div style="overflow-x:auto;">
   <table style="width:100%; border-collapse:collapse; font-size:13px;">
     <thead><tr style="text-align:left; color:var(--text-2); border-bottom:1px solid var(--divider);">
-      <th style="padding:8px 6px;">Email</th><th style="padding:8px 6px;">Name</th><th style="padding:8px 6px;">Role</th><th style="padding:8px 6px;">Joined</th><th style="padding:8px 6px;">Actions</th>
+      <th style="padding:8px 6px;">Email</th><th style="padding:8px 6px;">Name</th><th style="padding:8px 6px;">Role</th><th style="padding:8px 6px;">Status</th><th style="padding:8px 6px;">Joined</th><th style="padding:8px 6px;">Actions</th>
     </tr></thead>
     <tbody>
     ${users.map(u=>`
@@ -2198,8 +2365,12 @@ async function renderUsersTable(){
         <td style="padding:8px 6px;">${escapeHtml(u.email)}${currentUid===u.uid ? ' <span class="badge" style="font-size:10px;">You</span>':''}</td>
         <td style="padding:8px 6px;">${escapeHtml(u.name||'—')}</td>
         <td style="padding:8px 6px; text-transform:capitalize;">${escapeHtml(u.role||'user')}</td>
+        <td style="padding:8px 6px;">${isApprovedEntry(u) ? '<span class="badge badge-paid">Approved</span>' : '<span class="badge badge-partial">Not approved</span>'}</td>
         <td style="padding:8px 6px;">${fmtDate(new Date(u.createdAt).toISOString().slice(0,10))}</td>
         <td style="padding:8px 6px; white-space:nowrap;">
+          ${u.role!=='admin' ? (isApprovedEntry(u)
+            ? `<button class="btn btn-ghost btn-sm" style="color:var(--warning);" onclick="setUserApproval('${escapeHtml(u.uid)}','${escapeHtml(u.email)}',false)">Block</button>`
+            : `<button class="btn btn-primary btn-sm" onclick="setUserApproval('${escapeHtml(u.uid)}','${escapeHtml(u.email)}',true)">Approve</button>`) : ''}
           <button class="btn btn-ghost btn-sm" onclick="confirmResetUserPassword('${escapeHtml(u.email)}')">Reset Password</button>
           ${u.email!=='admin@feeflowpro.com' ? `<button class="btn btn-ghost btn-sm" style="color:var(--danger);" onclick="deleteUserAccount('${escapeHtml(u.uid)}','${escapeHtml(u.email)}')">Delete</button>` : ''}
         </td>
@@ -2261,7 +2432,7 @@ async function confirmResetUserPassword(email){
 async function deleteUserAccount(uidToDelete, email){
   if(!confirm('Delete the account for ' + email + '? This permanently removes their students, fee records and settings.')) return;
   try{
-    await fsDeleteDoc(fsdoc(dbFs, 'users', uidToDelete));
+    await deleteUserData(uidToDelete);
     await fsDeleteDoc(fsdoc(dbFs, 'users_directory', uidToDelete));
     toast('Account data deleted', 'success');
     renderUsersTable();
@@ -2275,8 +2446,8 @@ async function adminBackupAll(){
     const users = await fetchUsersDirectory();
     const data = {};
     await Promise.all(users.map(async u=>{
-      const snap = await fsGetDoc(fsdoc(dbFs, 'users', u.uid));
-      if(snap.exists()) data[u.email] = snap.data();
+      const r = await fetchUserDB(u.uid);
+      if(r) data[u.email] = r.obj;
     }));
     const payload = { type:'feeflow-full-backup', exportedAt: Date.now(), siteSettings: loadSiteSettings(), users, data };
     const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
@@ -2298,8 +2469,8 @@ function adminRestoreAll(file){
       if(parsed.siteSettings) saveSiteSettings(parsed.siteSettings);
       await Promise.all(parsed.users.map(async u=>{
         if(!u.uid) return; // uid is required to know which cloud document to write
-        await fsSetDoc(fsdoc(dbFs, 'users_directory', u.uid), { email:u.email, name:u.name, role:u.role, createdAt:u.createdAt });
-        if(parsed.data[u.email]) await fsSetDoc(fsdoc(dbFs, 'users', u.uid), parsed.data[u.email]);
+        await fsSetDoc(fsdoc(dbFs, 'users_directory', u.uid), { email:u.email, name:u.name, role:u.role, approved:(u.approved!==false), createdAt:u.createdAt });
+        if(parsed.data[u.email]) await persistDB(u.uid, parsed.data[u.email], {});
       }));
       toast('Platform data restored successfully. Reloading…', 'success');
       setTimeout(()=>location.reload(), 1200);
@@ -2385,9 +2556,457 @@ async function changePassword(){
 }
 
 /* ================================================================
+   ACCESS PROTECTION — domain lock, live approval check, source deterrents
+   ================================================================ */
+const ALLOWED_HOSTS = ['shahzaibarshad8688-art.github.io','feeflow-pro.web.app','feeflow-pro.firebaseapp.com','localhost','127.0.0.1'];
+const PROTECT_SOURCE = true;
+function domainLock(){
+  if(ALLOWED_HOSTS.includes(location.hostname)) return true;
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0A0D16;color:#F3F4F8;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-family:Inter,sans-serif;';
+  d.innerHTML = '<div><h2 style="margin-bottom:10px;">Unauthorized Copy</h2><p style="color:#A2A9C0;">This software is licensed and works only on its official website.<br>© 2026 SHAHZAIB ARSHAD KHAGGA. All Rights Reserved.</p></div>';
+  document.body.appendChild(d); return false;
+}
+let accessTimer = null;
+function startAccessWatch(){
+  clearInterval(accessTimer);
+  accessTimer = setInterval(async ()=>{
+    try{
+      const snap = await fsGetDoc(fsdoc(dbFs, 'users_directory', currentUid));
+      if(!snap.exists() || !isApprovedEntry(snap.data())){
+        alert('Your access has been removed by the administrator.');
+        await fbSignOut(auth); location.reload();
+      }
+    }catch(e){ /* offline — try again next round */ }
+  }, 300000);
+}
+if(PROTECT_SOURCE){
+  document.addEventListener('contextmenu', e=>e.preventDefault());
+  document.addEventListener('keydown', e=>{ const k = e.key.toLowerCase();
+    if(e.key==='F12' || (e.ctrlKey && ['u','s'].includes(k)) || (e.ctrlKey && e.shiftKey && ['i','j','c'].includes(k))) e.preventDefault(); });
+}
+
+/* ================================================================
+   ADMIN: create client accounts, approve / block, delete data
+   ================================================================ */
+async function adminCreateClient(){
+  const email = document.getElementById('cc-email').value.trim().toLowerCase();
+  const pass = document.getElementById('cc-pass').value;
+  const name = document.getElementById('cc-name').value.trim() || email.split('@')[0];
+  if(!isValidEmail(email)){ toast('Please enter a valid client email', 'error'); return; }
+  if(!passwordStrengthOK(pass)){ toast('Password must be at least 6 characters', 'error'); return; }
+  const btn = document.getElementById('cc-btn'); btn.disabled = true;
+  const a2 = window.fb.getSecondaryAuth();
+  try{
+    let uid = null, linked = false;
+    try{
+      const cred = await fbCreateUserWithEmailAndPassword(a2, email, pass); uid = cred.user.uid;
+    }catch(err){
+      if(err.code !== 'auth/email-already-in-use') throw err;
+      // The login already exists (e.g. an earlier attempt was stopped by Firestore rules): link it using the password typed here.
+      try{ const cred = await fbSignInWithEmailAndPassword(a2, email, pass); uid = cred.user.uid; linked = true; }
+      catch(e2){ toast('This email already has a login with a different password. Ask the client to use “Forgot password” on the login page, then approve them from the Manage Users list.', 'error'); return; }
+    }
+    try{ await fbSignOut(a2); }catch(e){}
+    await fsSetDoc(fsdoc(dbFs, 'users_directory', uid), { email, name, role:'user', approved:true, createdAt:Date.now() }, { merge:true });
+    toast(linked ? 'Existing login linked and approved — share the email & password with the client' : 'Client account created — share the email & password with them', 'success');
+    ['cc-email','cc-pass','cc-name'].forEach(id=>{ document.getElementById(id).value = ''; });
+    renderUsersTable();
+  }catch(err){
+    console.error('Create client failed', err);
+    try{ await fbSignOut(a2); }catch(e){}
+    if(err.code==='permission-denied' || /permission/i.test(err.message||'')){
+      toast('Firestore rules are outdated. Scroll down to “Firestore Security Rules”, press Copy Rules, paste them in Firebase Console → Firestore → Rules → Publish. Then press Create Client Account again — the login that was already made will be linked automatically.', 'error');
+    } else {
+      const map = { 'auth/invalid-email':'Invalid email address', 'auth/weak-password':'Password must be at least 6 characters', 'auth/operation-not-allowed':'Email/Password sign-in is not enabled in Firebase Authentication' };
+      toast(map[err.code] || ('Could not create account: ' + (err.message||err.code)), 'error');
+    }
+  }finally{ btn.disabled = false; }
+}
+async function setUserApproval(uid, email, flag){
+  try{
+    await fsSetDoc(fsdoc(dbFs, 'users_directory', uid), { approved: !!flag }, { merge:true });
+    toast((flag ? 'Approved: ' : 'Blocked: ') + email, 'success');
+    renderUsersTable();
+  }catch(err){ toast('Could not update access: ' + (err.message||err.code), 'error'); }
+}
+async function deleteUserData(uid){
+  const ps = await fsGetDocs(fsCollection(dbFs, 'users', uid, 'parts'));
+  for(let i=0;i<ps.docs.length;i+=400){
+    const b = fsWriteBatch(dbFs); ps.docs.slice(i,i+400).forEach(d=>b.delete(d.ref)); await b.commit();
+  }
+  await fsDeleteDoc(fsdoc(dbFs, 'users', uid));
+}
+
+/* ================================================================
+   CLIENT BRANDING — every school sets its own name, logo & colour
+   ================================================================ */
+function applyClientBrand(){
+  if(typeof db === 'undefined' || !db || !db.settings || !currentUid || isSuperAdmin()) return;
+  const b = db.settings.brand; if(!b) return;
+  if(b.name){ document.querySelectorAll('#app .brand-name').forEach(el=>{ el.textContent = b.name; }); document.title = b.name + ' — Fee Management System'; }
+  if(b.logoImage || b.logoText){
+    document.querySelectorAll('#app .brand-mark').forEach(el=>{
+      el.innerHTML = b.logoImage ? `<img src="${b.logoImage}" style="width:100%;height:100%;object-fit:cover;border-radius:11px;">` : escapeHtml(b.logoText||'F');
+    });
+  }
+  if(b.accent) document.documentElement.style.setProperty('--accent-a', b.accent);
+}
+function renderMyBrandingHtml(){
+  const b = (db.settings.brand) || {};
+  const name = b.name || db.settings.instituteName || '';
+  return `
+  <div class="fade-in" style="margin-top:30px;"><h1 style="font-size:20px; font-weight:800;">My Branding</h1><div class="section-sub">Set your own school / college name, logo and colour — shown inside your dashboard on every device</div></div>
+  <div class="card slide-up" style="margin-top:18px;">
+    <div class="field"><label>Name shown in the app</label><input type="text" id="my-brand-name" value="${escapeHtml(name)}"></div>
+    <div class="grid2">
+      <div class="field"><label>Theme Accent Color</label><input type="color" id="my-brand-accent" value="${escapeHtml(b.accent||'#7C5CFC')}" style="height:42px; padding:4px;"></div>
+      <div class="field"><label>Logo Text (fallback)</label><input type="text" id="my-brand-text" maxlength="2" value="${escapeHtml(b.logoText||initials(name).slice(0,2)||'F')}"></div>
+    </div>
+    <div class="field">
+      <label>Logo Image</label>
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div class="brand-mark" id="my-logo-preview" style="width:48px;height:48px;">${b.logoImage ? `<img src="${b.logoImage}" style="width:100%;height:100%;object-fit:cover;border-radius:11px;">` : escapeHtml(b.logoText||'F')}</div>
+        <input type="file" id="my-logo-input" accept="image/*" style="display:none;" onchange="previewMyLogo(this)">
+        <button class="btn btn-ghost btn-sm" type="button" onclick="document.getElementById('my-logo-input').click()">Upload Logo</button>
+        ${b.logoImage ? `<button class="btn btn-ghost btn-sm" type="button" onclick="clearMyLogo()">Remove</button>` : ''}
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="saveMyBranding()" style="margin-top:6px;">Save Branding</button>
+  </div>`;
+}
+function previewMyLogo(input){
+  const file = input.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const max = 160, sc = Math.min(1, max/Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width*sc); c.height = Math.round(img.height*sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const url = c.toDataURL('image/png');
+      const pv = document.getElementById('my-logo-preview');
+      pv.innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:11px;">`; pv.dataset.pending = url;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearMyLogo(){
+  if(db.settings.brand){ db.settings.brand.logoImage = null; }
+  saveDB(); applySiteBranding(); renderSettings(); toast('Logo removed', 'success');
+}
+function saveMyBranding(){
+  const old = db.settings.brand || {};
+  const pv = document.getElementById('my-logo-preview');
+  const brand = {
+    name: document.getElementById('my-brand-name').value.trim(),
+    accent: document.getElementById('my-brand-accent').value || '#7C5CFC',
+    logoText: (document.getElementById('my-brand-text').value.trim() || 'F').slice(0,2),
+    logoImage: (pv && pv.dataset.pending) ? pv.dataset.pending : (old.logoImage || null)
+  };
+  db.settings.brand = brand;
+  if(brand.name) db.settings.instituteName = brand.name;     // receipts & parent messages use the same name
+  logActivity('Updated branding');
+  saveDB(); applySiteBranding(); toast('Branding saved', 'success'); renderSettings();
+}
+
+/* ================================================================
+   BULK IMPORT WIZARD v2 — students + classes + FEE STATUS
+   Sources: Excel (.xlsx/.xls, every sheet), CSV, paste from Google Sheets, or a Google Sheet link.
+   ================================================================ */
+const IMP_FIELDS={
+  name:['name','studentname','student','fullname','childname','pupilname'],
+  fatherName:['fathername','father','fathersname','guardianname'],
+  motherName:['mothername','mother'],
+  cls:['class','classname','grade','std','standard'],
+  section:['section','sec'],
+  roll:['roll','rollno','rollnumber','regno','registrationno','grno'],
+  fee:['monthlyfee','fee','fees','monthly','tuitionfee','tuition'],
+  phone:['phone','phonenumber','mobile','contact'],
+  guardianNumber:['guardiannumber','guardianphone','guardianno','parentphone','fatherphone','fathercontact'],
+  cnic:['cnic','bform','cnicbform'], address:['address'],
+  admissionDate:['admissiondate','doa','dateofadmission'],
+  status:['status'],
+  feeStatus:['feestatus','paymentstatus','paidstatus'],
+  paidAmt:['paidamount','amountpaid','paid','received','amountreceived'],
+  paidMonths:['paidmonths','monthspaid','feepaidmonths','paidfor'],
+  payDate:['paymentdate','paiddate','dateofpayment'],
+  payMethod:['paymentmethod','paymode','method'],
+  receipt:['receiptno','receipt','receiptnumber']
+};
+let _imp={items:[],opt:{autoCls:true,skipDup:true,updFees:true,fees:true,from:new Date().getMonth(),payMonth:new Date().getMonth(),to:new Date().getMonth(),defFee:2000}};
+const normH=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const MON3=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const MON_RE='(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+
+function parseDelimited(text){
+  text=text.replace(/^\uFEFF/,''); const d=(text.split(/\r?\n/)[0]||'').includes('\t')?'\t':',';
+  const rows=[]; let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===d){row.push(cur);cur='';}
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n')i++; row.push(cur);cur='';rows.push(row);row=[]; }
+    else cur+=c;
+  }
+  if(cur!==''||row.length){row.push(cur);rows.push(row);}
+  return rows.filter(r=>r.some(x=>String(x).trim()!==''));
+}
+function impDate(v){
+  v=String(v||'').trim(); if(!v) return todayStr();
+  let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if(m) return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
+  m=v.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/); if(m){let y=+m[3]; if(y<100)y+=2000; return y+'-'+pad(+m[2])+'-'+pad(+m[1]);}
+  return todayStr();
+}
+/* month column headers: Jan, January, Jan 2026, Jan-26, March Fee, Fee Mar ... */
+function impMonthHeader(raw){
+  const m=String(raw||'').trim().toLowerCase().match(new RegExp('^(?:fees?[\\s\\-_:]*)?'+MON_RE+'(?:[\\s\\-_/\']*(?:fees?|paid|status))?[\\s\\-_/\',]*((?:19|20)?\\d{2})?$'));
+  if(!m) return null; let y=m[2]?+m[2]:null; if(y!==null&&y<100) y+=2000;
+  return {m:MON3.indexOf(m[1].slice(0,3)),y};
+}
+/* one fee cell -> {st:'paid'|'partial'|'unpaid', amt} ; blank -> null */
+function impCell(v,fee){
+  const s=String(v==null?'':v).trim().toLowerCase();
+  if(s==='') return null;
+  if(/^(paid|p|yes|y|done|clear|cleared|received|ok|true|1|✓|✔|√)$/.test(s)) return {st:'paid',amt:fee};
+  if(/^(unpaid|u|no|n|due|pending|false|0|-|–|x|×|✗|✘)$/.test(s)) return {st:'unpaid',amt:0};
+  if(/^(partial|part|half)$/.test(s)) return {st:'partial',amt:null};
+  if(/\d/.test(s)){ const n=Number(s.replace(/[^\d.]/g,'')); if(!isNaN(n)){ if(n<=0) return {st:'unpaid',amt:0}; return (fee<=0||n>=fee)?{st:'paid',amt:n}:{st:'partial',amt:n}; } }
+  return {st:'unpaid',amt:0};
+}
+/* "Jan, Feb, Mar" / "Jan-Mar" / "January to March" */
+function impParseMonths(text){
+  const out=[]; const re=new RegExp(MON_RE+'[a-z]*(?:\\s*(?:-|–|to)\\s*'+MON_RE+'[a-z]*)?','g'); const t=String(text||'').toLowerCase(); let m;
+  while((m=re.exec(t))){
+    const a=MON3.indexOf(m[1].slice(0,3));
+    if(m[2]){ const b=MON3.indexOf(m[2].slice(0,3)); for(let i=a,k=0;k<13;i=(i+1)%12,k++){ out.push(i); if(i===b) break; } }
+    else out.push(a);
+  }
+  return [...new Set(out)];
+}
+/* every fee fact found for this row -> [{y,m,st,amt}] */
+function impFeeEvents(it,fee,o){
+  const now=new Date(), y0=now.getFullYear(), cm=now.getMonth(); const map=new Map();
+  const put=(y,m,r)=>{ if(r) map.set(y+'-'+m,{y,m,st:r.st,amt:r.amt}); };
+  it.cells.forEach(c=>put(c.y||y0,c.m,impCell(c.v,fee)));
+  it.paidMonths.forEach(m=>put(y0,m,{st:'paid',amt:fee}));
+  if(it.feeStatus||it.paidAmt){
+    let r=it.feeStatus?impCell(it.feeStatus,fee):null;
+    if(/\d/.test(it.paidAmt||'')){
+      const n=Number(String(it.paidAmt).replace(/[^\d.]/g,''))||0;
+      if(n>0&&(!r||r.st!=='unpaid')) r=(fee<=0||n>=fee)?{st:'paid',amt:n}:{st:'partial',amt:n};
+      else if(n<=0&&!r) r={st:'unpaid',amt:0};
+    } else if(!r&&it.paidAmt) r=impCell(it.paidAmt,fee);
+    put(y0,o.payMonth==null?cm:o.payMonth,r);
+  }
+  return [...map.values()];
+}
+function impResolveFee(it){
+  const ex=it.existingId&&db.students.find(s=>s.id===it.existingId);
+  const c=db.classes.find(c=>c.name.toLowerCase()===it.cls.toLowerCase());
+  return it.fee||(ex&&ex.monthlyFee)||(c&&c.fee)||_imp.opt.defFee||0;
+}
+
+function openImportWizard(){
+  openModal(`
+    <div class="modal-head"><h3>Import Students — Bulk Wizard</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div class="text-muted" style="font-size:12.5px; margin-bottom:12px;">Import students, classes <b>and fee status</b> in one go — 1 or 1000+ students. First row = column headings. Put months (Jan, Feb, Mar …) as columns with <b>Paid / Unpaid / Partial</b> or the amount paid, and their fee status is imported too. In an Excel file with several sheets, each sheet name becomes the class.</div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+      <button class="btn btn-ghost btn-sm" onclick="downloadImportTemplate()">⬇ Download Template</button>
+      <input type="file" id="imp-file" accept=".xlsx,.xls,.csv,.tsv,.txt" style="display:none;" onchange="impFile(this.files[0])">
+      <button class="btn btn-primary btn-sm" onclick="document.getElementById('imp-file').click()">Choose Excel / CSV File</button>
+    </div>
+    <div class="field"><label>Google Sheet link (sharing must be “Anyone with the link — Viewer”)</label>
+      <div style="display:flex; gap:8px;"><input type="text" id="imp-gs" placeholder="https://docs.google.com/spreadsheets/d/..."><button class="btn btn-ghost btn-sm" style="white-space:nowrap;" onclick="impGoogleSheet()">Import from Link</button></div></div>
+    <div class="field"><label>…or copy rows from Google Sheets / Excel and paste here</label><textarea id="imp-paste" rows="6" placeholder="Name&#9;Father Name&#9;Class&#9;Monthly Fee&#9;Jan&#9;Feb&#9;Mar&#10;Ali Khan&#9;Ahmed Khan&#9;Class 5&#9;3000&#9;Paid&#9;Paid&#9;Unpaid"></textarea></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="impBuild(parseDelimited(document.getElementById('imp-paste').value))">Read Pasted Data</button></div>
+  `,true);
+}
+function downloadImportTemplate(){
+  const m=MONTHS_SHORT;
+  downloadCSV('students_import_template.csv',
+    ['Name','Father Name','Mother Name','Class','Section','Roll','Monthly Fee','Phone','Guardian Phone','CNIC','Address','Admission Date',...m],
+    [['Ali Khan','Ahmed Khan','Mrs. Khan','Class 5','A','1','3000','0300-1234567','0321-7654321','35201-1234567-1','Street 1, Multan','2025-04-01','Paid','Paid','Paid','Paid','Paid','Paid','Paid','Paid','Paid','Unpaid','',''],
+     ['Sara Malik','Bilal Malik','','Class 5','A','2','3000','0301-1111111','','','','01/04/2025','Paid','Paid','Partial','Paid','1500','Paid','Paid','Unpaid','Unpaid','Unpaid','','']]);
+}
+function impLoadXlsx(cb){
+  if(window.XLSX) return cb();
+  const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  s.onload=cb; s.onerror=()=>toast('Excel reader could not load (check internet). Use CSV or paste instead.','error'); document.head.appendChild(s);
+}
+function impFile(f){
+  if(!f) return; const ext=f.name.split('.').pop().toLowerCase(); const r=new FileReader();
+  if(['csv','tsv','txt'].includes(ext)){ r.onload=e=>impBuild(parseDelimited(String(e.target.result))); r.readAsText(f); }
+  else impLoadXlsx(()=>{
+    r.onload=e=>{ try{
+      const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});
+      const blocks=wb.SheetNames.map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,dateNF:'yyyy-mm-dd',defval:''}).filter(r=>r.some(x=>String(x).trim()!==''))})).filter(b=>b.rows.length>1);
+      impBuildBlocks(blocks);
+    }catch(err){ console.error(err); toast('Could not read this file','error'); } };
+    r.readAsArrayBuffer(f);
+  });
+}
+async function impGoogleSheet(){
+  const url=(document.getElementById('imp-gs').value||'').trim();
+  const m=url.match(/\/spreadsheets\/d\/([a-zA-Z0-9\-_]+)/);
+  if(!m){ toast('Please paste a valid Google Sheet link','error'); return; }
+  const gid=(url.match(/[#&?]gid=(\d+)/)||[])[1];
+  try{
+    const r=await fetch('https://docs.google.com/spreadsheets/d/'+m[1]+'/gviz/tq?tqx=out:csv'+(gid?'&gid='+gid:''));
+    const t=await r.text();
+    if(!r.ok||/^\s*<(!doctype|html)/i.test(t)) throw new Error('not public');
+    impBuild(parseDelimited(t));
+  }catch(e){ toast('Could not read this Google Sheet. Set sharing to “Anyone with the link — Viewer”, or use File → Download → Excel/CSV and upload that file here.','error'); }
+}
+
+function impParseBlock(rows,sheetName,multi,existingMap,seen){
+  let h=-1; for(let i=0;i<Math.min(rows.length,15);i++){ if(rows[i].some(c=>IMP_FIELDS.name.includes(normH(c)))){h=i;break;} }
+  if(h<0) return {err:'Column "Name" not found'+(sheetName?' in sheet "'+sheetName+'"':'')};
+  const rawH=rows[h].map(c=>String(c==null?'':c).trim()); const hdr=rawH.map(normH); const idx={};
+  Object.keys(IMP_FIELDS).forEach(k=>{idx[k]=hdr.findIndex(x=>IMP_FIELDS[k].includes(x));});
+  const monthCols=[]; rawH.forEach((c,i)=>{ const mh=impMonthHeader(c); if(mh) monthCols.push({i,m:mh.m,y:mh.y}); });
+  const g=(r,k)=>idx[k]>=0?String(r[idx[k]]==null?'':r[idx[k]]).trim():'';
+  const sheetCls=(multi&&sheetName&&!/^(sheet|page|worksheet)\s*\d*$/i.test(sheetName))?sheetName:'';
+  const now=new Date(), y0=now.getFullYear(); let minM=null,maxM=null;
+  monthCols.forEach(c=>{ if((c.y||y0)===y0){ minM=minM===null?c.m:Math.min(minM,c.m); maxM=maxM===null?c.m:Math.max(maxM,c.m); } });
+  const items=rows.slice(h+1).map((r,n)=>{
+    const it={n:h+2+n,name:g(r,'name'),fatherName:g(r,'fatherName'),motherName:g(r,'motherName'),cls:g(r,'cls')||sheetCls,section:g(r,'section')||'A',
+      roll:g(r,'roll'),fee:Number(g(r,'fee').replace(/[^\d.]/g,''))||0,phone:g(r,'phone'),guardianNumber:g(r,'guardianNumber'),
+      cnic:g(r,'cnic'),address:g(r,'address'),admissionDate:impDate(g(r,'admissionDate')),
+      status:/^inactive$/i.test(g(r,'status'))?'inactive':'active',
+      cells:monthCols.map(c=>({m:c.m,y:c.y,v:r[c.i]==null?'':String(r[c.i])})),
+      paidMonths:impParseMonths(g(r,'paidMonths')),feeStatus:g(r,'feeStatus'),paidAmt:g(r,'paidAmt'),
+      payDate:g(r,'payDate'),payMethod:g(r,'payMethod'),receipt:g(r,'receipt')};
+    const c=db.classes.find(c=>c.name.toLowerCase()===it.cls.toLowerCase()); it.newCls=!c;
+    const key=(it.name+'|'+it.fatherName+'|'+(c?c.id:it.cls)).toLowerCase();
+    it.existingId=existingMap.get(key)||null;
+    it.dup=!!it.name&&(!!it.existingId||seen.has(key)); seen.add(key);
+    return it;
+  });
+  return {items,minM,maxM};
+}
+function impBuildBlocks(blocks){
+  const existingMap=new Map(); db.students.forEach(s=>existingMap.set((s.name+'|'+(s.fatherName||'')+'|'+s.classId).toLowerCase(),s.id));
+  const seen=new Set(); let all=[],err=null,minM=null,maxM=null;
+  blocks.forEach(b=>{
+    if(!b.rows||b.rows.length<2) return;
+    const r=impParseBlock(b.rows,b.name,blocks.length>1,existingMap,seen);
+    if(r.err){ err=r.err; return; }
+    all=all.concat(r.items); if(r.minM!==null) minM=minM===null?r.minM:Math.min(minM,r.minM); if(r.maxM!==null) maxM=maxM===null?r.maxM:Math.max(maxM,r.maxM);
+  });
+  if(!all.length){ toast(err||'No data rows found. First row must be headings.','error'); return; }
+  if(err) toast(err+' — skipped','info');
+  const cm=new Date().getMonth();
+  _imp.opt.from=(minM!==null)?minM:cm; _imp.opt.to=(maxM!==null)?Math.min(maxM,cm):cm; _imp.opt.payMonth=cm;
+  _imp.items=all; impShowPreview();
+}
+function impBuild(rows){ impBuildBlocks([{rows}]); }
+
+function impStatus(it){
+  const o=_imp.opt;
+  if(!it.name) return {k:'err',t:'Missing name'};
+  if(!it.cls) return {k:'err',t:'Missing class'};
+  if(it.newCls&&!o.autoCls) return {k:'err',t:'Class not found'};
+  if(it.dup){ if(o.updFees&&it.existingId) return {k:'upd',t:'Update fees'}; if(o.skipDup) return {k:'dup',t:'Duplicate'}; }
+  return {k:'ok',t:it.newCls?'OK (new class)':'OK'};
+}
+function impOpt(){
+  const o=_imp.opt, $=id=>document.getElementById(id);
+  o.autoCls=$('io-cls').checked; o.skipDup=$('io-dup').checked; o.updFees=$('io-upd').checked;
+  o.fees=$('io-fees').checked; o.from=Number($('io-from').value); o.defFee=Number($('io-deffee').value)||0;
+  if($('io-pm')) o.payMonth=Number($('io-pm').value);
+  impShowPreview();
+}
+function impShowPreview(){
+  const o=_imp.opt, sts=_imp.items.map(impStatus);
+  const cnt=k=>sts.filter(s=>s.k===k).length, ok=cnt('ok'), upd=cnt('upd'), dup=cnt('dup'), err=cnt('err');
+  let P=0,H=0,U=0,single=false; const months=new Set();
+  const evs=_imp.items.map((it,i)=>{
+    if(sts[i].k==='err'||sts[i].k==='dup') return [];
+    const e=impFeeEvents(it,impResolveFee(it),o);
+    e.forEach(x=>{ if(x.st==='paid')P++; else if(x.st==='partial')H++; else U++; months.add(x.m); });
+    if(it.feeStatus||it.paidAmt) single=true; return e;
+  });
+  const mlist=[...months].sort((a,b)=>a-b).map(m=>MONTHS_SHORT[m]).join(', ');
+  const badge={ok:'badge-paid',upd:'badge-active',dup:'badge-partial',err:'badge-unpaid'};
+  const rowFees=e=>{ if(!e.length) return '—'; const p=e.filter(x=>x.st==='paid').length,h=e.filter(x=>x.st==='partial').length,u=e.filter(x=>x.st==='unpaid').length; return [p?p+' paid':'',h?h+' part':'',u?u+' unpaid':''].filter(Boolean).join(' · '); };
+  openModal(`
+    <div class="modal-head"><h3>Review Import</h3><button class="close-x" onclick="closeModal()">✕</button></div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+      <span class="badge badge-paid">${ok} new</span>${upd?`<span class="badge badge-active">${upd} existing · fees updated</span>`:''}<span class="badge badge-partial">${dup} duplicates</span><span class="badge badge-unpaid">${err} errors</span>
+      <span class="text-muted" style="font-size:12px; align-self:center;">${_imp.items.length} rows found</span>
+    </div>
+    <div class="card" style="padding:12px; margin-bottom:12px; background:var(--input-bg);">
+      ${(P+H+U)?`<div style="font-size:13px;"><b>Fee status found</b> — ${mlist}<br><span class="mono" style="font-size:12px;"><span style="color:var(--success)">${P} paid</span> · <span style="color:var(--warning)">${H} partial</span> · <span style="color:var(--danger)">${U} unpaid</span></span></div>`
+      :`<div class="text-muted" style="font-size:12.5px;">No fee-status columns found. Add month columns (Jan, Feb, Mar …) with Paid / Unpaid / Partial or the amount paid to import fee status too.</div>`}
+    </div>
+    <div class="table-wrap" style="max-height:230px; overflow-y:auto;"><table style="min-width:620px;">
+      <thead><tr><th>Row</th><th>Name</th><th>Class</th><th>Roll</th><th>Fee</th><th>Fees found</th><th>Status</th></tr></thead>
+      <tbody>${_imp.items.slice(0,15).map((it,i)=>`<tr><td class="mono">${it.n}</td><td>${escapeHtml(it.name||'—')}</td><td>${escapeHtml(it.cls||'—')}</td><td class="mono">${escapeHtml(it.roll||'auto')}</td><td class="mono">${it.fee?fmtMoney(it.fee):'class default'}</td><td style="font-size:12px;">${rowFees(evs[i])}</td><td><span class="badge ${badge[sts[i].k]}">${sts[i].t}</span></td></tr>`).join('')}</tbody>
+    </table></div>
+    ${_imp.items.length>15?`<div class="text-muted" style="font-size:11.5px; margin-top:6px;">Showing first 15 of ${_imp.items.length} rows</div>`:''}
+    <div class="grid2" style="margin-top:16px;">
+      <label class="checkbox-row"><input type="checkbox" id="io-cls" ${o.autoCls?'checked':''} onchange="impOpt()" style="width:auto;"> Auto-create missing classes</label>
+      <label class="checkbox-row"><input type="checkbox" id="io-upd" ${o.updFees?'checked':''} onchange="impOpt()" style="width:auto;"> Update fee status of students already in the system</label>
+      <label class="checkbox-row"><input type="checkbox" id="io-dup" ${o.skipDup?'checked':''} onchange="impOpt()" style="width:auto;"> Skip other duplicates</label>
+      <label class="checkbox-row"><input type="checkbox" id="io-fees" ${o.fees?'checked':''} onchange="impOpt()" style="width:auto;"> Create unpaid fee records for blank months (up to the last month in your sheet)</label>
+      <div class="field" style="margin:0;"><label>Fee records start from</label><select id="io-from" onchange="impOpt()">${MONTHS.map((m,i)=>`<option value="${i}" ${o.from===i?'selected':''}>${m}</option>`).join('')}</select></div>
+      <div class="field" style="margin:0;"><label>Default fee for new classes</label><input type="number" id="io-deffee" value="${o.defFee}" onchange="impOpt()"></div>
+      ${single?`<div class="field" style="margin:0;"><label>“Fee Status / Paid Amount” column is for month</label><select id="io-pm" onchange="impOpt()">${MONTHS.map((m,i)=>`<option value="${i}" ${o.payMonth===i?'selected':''}>${m}</option>`).join('')}</select></div>`:''}
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="openImportWizard()">← Back</button>
+      <button class="btn btn-primary" ${(ok+upd)?'':'disabled'} onclick="impRun()">Import ${ok} new${upd?' + update '+upd:''}</button>
+    </div>`,true);
+}
+function impRun(){
+  const o=_imp.opt; snapshotForUndo();
+  const now=new Date(), y0=now.getFullYear(), cm=now.getMonth(), today=todayStr();
+  let added=0,updated=0,skipped=0,errs=0,newCls=0,nP=0,nH=0,nU=0;
+  const rollNext={};
+  const nextRoll=cid=>{ if(rollNext[cid]===undefined) rollNext[cid]=db.students.filter(s=>s.classId===cid).reduce((a,s)=>Math.max(a,parseInt(s.roll)||0),0); return ++rollNext[cid]; };
+  const feeIdx=new Map(); db.feeRecords.forEach(f=>feeIdx.set(f.studentId+'|'+f.year+'|'+f.month,f));
+  const getRec=(s,fee,y,m)=>{ const k=s.id+'|'+y+'|'+m; let r=feeIdx.get(k);
+    if(!r){ r={id:uid('FEE'),studentId:s.id,year:y,month:m,amount:fee,status:'unpaid',paidAmount:0,lateFee:0,discount:0,paymentDate:null,receiptNo:null,notes:''}; db.feeRecords.push(r); feeIdx.set(k,r); }
+    return r; };
+  const applyFees=(s,it,fee)=>{
+    if(o.fees) for(let m=Math.min(o.from,cm);m<=Math.min(o.to==null?cm:o.to,cm);m++) getRec(s,fee,y0,m);            // unpaid placeholders (never overwrite)
+    impFeeEvents(it,fee,o).forEach(ev=>{
+      const rec=getRec(s,fee,ev.y,ev.m);
+      if(ev.st==='unpaid'){ rec.status='unpaid'; rec.paidAmount=0; rec.paymentDate=null; nU++; return; }
+      rec.status=ev.st;
+      rec.paidAmount=ev.st==='paid'?(ev.amt||rec.amount):(ev.amt||Math.round(rec.amount/2));
+      let pd=it.payDate?impDate(it.payDate):(ev.y+'-'+pad(ev.m+1)+'-01'); if(pd>today) pd=today;
+      rec.paymentDate=pd; rec.paymentMethod=it.payMethod||rec.paymentMethod||'Cash';
+      rec.receiptNo=rec.receiptNo||it.receipt||('RC-'+Math.floor(10000+Math.random()*89999));
+      if(!rec.notes) rec.notes='Imported from sheet';
+      if(ev.st==='paid') nP++; else nH++;
+    });
+  };
+  _imp.items.forEach(it=>{
+    const st=impStatus(it);
+    if(st.k==='dup'){skipped++;return;} if(st.k==='err'){errs++;return;}
+    if(st.k==='upd'){ const s=db.students.find(x=>x.id===it.existingId); if(s){ applyFees(s,it,it.fee||s.monthlyFee); updated++; } return; }
+    let c=db.classes.find(c=>c.name.toLowerCase()===it.cls.toLowerCase());
+    if(!c){ c={id:uid('CLS'),name:it.cls,section:it.section,fee:it.fee||o.defFee,order:db.classes.length}; db.classes.push(c); newCls++; }
+    const fee=it.fee||c.fee;
+    const s={id:uid('STU'),name:it.name,fatherName:it.fatherName,motherName:it.motherName,classId:c.id,section:it.section,
+      roll:it.roll||String(nextRoll(c.id)),monthlyFee:fee,admissionFee:5000,annualCharges:3000,discount:0,scholarship:0,
+      phone:it.phone,guardianNumber:it.guardianNumber,cnic:it.cnic,address:it.address,admissionDate:it.admissionDate,photo:null,status:it.status,notes:''};
+    db.students.push(s); added++; applyFees(s,it,fee);
+  });
+  logActivity(`Import Wizard: ${added} students added${updated?`, ${updated} updated`:''}${newCls?`, ${newCls} new classes`:''} — fees: ${nP} paid, ${nH} partial, ${nU} unpaid`);
+  pushNotification(`Bulk import finished: ${added} added, ${updated} updated, ${skipped} duplicates skipped, ${errs} errors. Fees imported: ${nP} paid, ${nH} partial, ${nU} unpaid.`, 'success');
+  saveDB(); closeModal(); toast(`Imported ${added} students · fees: ${nP} paid, ${nH} partial, ${nU} unpaid`, 'success'); render();
+}
+
+
+/* ================================================================
    INIT
    ================================================================ */
 async function init(){
+  if(!domainLock()) return;
   await primeSiteSettings();
   applySiteBranding();
   document.querySelector('.nav-item[data-view="dashboard"]').classList.add('active');
@@ -2400,7 +3019,7 @@ async function init(){
         await loginAsUser(fbUser);
       }catch(e){
         console.error('Failed to load account from the cloud', e);
-        toast('Could not load your account from the cloud. Please check your connection.', 'error');
+        toast((e && (e.code==='permission-denied' || /permission/i.test(e.message||''))) ? 'Permission denied by Firestore rules — publish the new firestore.rules file in Firebase Console.' : 'Could not load your account from the cloud. Please check your connection.', 'error');
         document.getElementById('login-screen').style.display='flex';
       }
     } else {
@@ -2418,7 +3037,7 @@ function boot(){
   const fb = window.fb;
   auth = fb.auth; dbFs = fb.dbFs;
   fsdoc = fb.doc; fsGetDoc = fb.getDoc; fsSetDoc = fb.setDoc; fsDeleteDoc = fb.deleteDoc;
-  fsCollection = fb.collection; fsGetDocs = fb.getDocs;
+  fsCollection = fb.collection; fsGetDocs = fb.getDocs; fsWriteBatch = fb.writeBatch;
   fbOnAuthStateChanged = fb.onAuthStateChanged;
   fbCreateUserWithEmailAndPassword = fb.createUserWithEmailAndPassword;
   fbSignInWithEmailAndPassword = fb.signInWithEmailAndPassword;
