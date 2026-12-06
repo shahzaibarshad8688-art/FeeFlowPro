@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FeeFlow Pro — Fee Management System</title>
 <meta name="description" content="FeeFlow Pro is a premium, animated Fee Management System for schools and institutes — manage classes, students, monthly fees, payments, receipts and reports in one place.">
+<!-- Installable app (PWA) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0A0D16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FeeFlow Pro">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
@@ -3072,6 +3081,53 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+</script>
+<script>
+/* ===== Install as an app (PWA) =====
+   Registers the service worker and shows a small "Install" bar. Android/Chrome
+   gets a real one-tap install; iPhone has no install API, so it gets a short
+   "Share → Add to Home Screen" hint. Nothing here touches school data. */
+(function(){
+  var evt = null, bar = null;
+  function ls(k, v){ try{ if(v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); }catch(e){ return null; } }
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  function snoozed(){ return Date.now() - (+ls('ffInstallNo') || 0) < 7 * 864e5; }
+  function hide(){ if(bar){ bar.remove(); bar = null; } }
+  function show(msg, yesLabel, onYes){
+    if(bar || standalone || snoozed()) return;
+    bar = document.createElement('div');
+    bar.setAttribute('role', 'dialog'); bar.setAttribute('aria-label', 'Install FeeFlow Pro');
+    bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:9998;width:min(440px,calc(100% - 24px));display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:var(--panel-solid,#131829);color:var(--text-1,#F3F4F8);border:1px solid var(--panel-border,rgba(255,255,255,.12));box-shadow:0 12px 40px rgba(0,0,0,.45);font-size:13px;line-height:1.35;';
+    var img = document.createElement('img'); img.src = 'icons/icon-192.png'; img.alt = ''; img.style.cssText = 'width:38px;height:38px;border-radius:10px;flex:none;';
+    var p = document.createElement('div'); p.style.cssText = 'flex:1;min-width:0;'; p.textContent = msg;
+    var yes = document.createElement('button'); yes.type = 'button'; yes.className = 'btn btn-primary btn-sm'; yes.textContent = yesLabel;
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'btn btn-ghost btn-sm'; no.textContent = 'Not now';
+    yes.onclick = function(){ onYes(); };
+    no.onclick = function(){ ls('ffInstallNo', String(Date.now())); hide(); };
+    bar.appendChild(img); bar.appendChild(p); bar.appendChild(yes); bar.appendChild(no);
+    document.body.appendChild(bar);
+  }
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault(); evt = e;
+    show('Install FeeFlow Pro on your phone. It opens like an app, with its own icon.', 'Install', function(){
+      if(!evt) return hide();
+      evt.prompt();
+      evt.userChoice.then(function(c){ if(c && c.outcome !== 'accepted') ls('ffInstallNo', String(Date.now())); evt = null; hide(); });
+    });
+  });
+  window.addEventListener('appinstalled', function(){ evt = null; hide(); });
+  if(ios && !standalone){
+    window.addEventListener('load', function(){
+      setTimeout(function(){
+        show('To install: tap the Share button, then "Add to Home Screen".', 'Got it', function(){ ls('ffInstallNo', String(Date.now())); hide(); });
+      }, 2500);
+    });
+  }
+  if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')){
+    window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  }
+})();
 </script>
 </body>
 </html>
