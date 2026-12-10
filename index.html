@@ -360,6 +360,9 @@ tbody tr:hover{background:var(--input-bg);}
       Continue with Google
     </button>
     <div class="login-hint" id="login-hint-text">Access is by invitation only. Sign in with the email &amp; password given to you by the administrator — works on any device.</div>
+    <button class="btn btn-ghost ff-install-btn" type="button" onclick="ffInstallApp()" style="width:100%; margin-top:14px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px; margin-right:6px;"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Install App
+    </button>
   </div>
   <div class="site-footer" style="margin-top:26px; background:none; border:none;">
     <div class="dev-credit">
@@ -420,6 +423,7 @@ tbody tr:hover{background:var(--input-bg);}
       </div>
     </div>
     <div class="sidebar-footer">
+      <div class="nav-item ff-install-btn" onclick="ffInstallApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Install App</div>
       <div class="nav-item" onclick="handleLogout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg> Logout</div>
     </div>
   </aside>
@@ -3094,6 +3098,28 @@ document.addEventListener('DOMContentLoaded', () => {
   var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
   function snoozed(){ return Date.now() - (+ls('ffInstallNo') || 0) < 7 * 864e5; }
   function hide(){ if(bar){ bar.remove(); bar = null; } }
+  function hideButtons(){ document.querySelectorAll('.ff-install-btn').forEach(function(b){ b.style.display = 'none'; }); }
+  if(standalone) hideButtons();
+  /* The always-visible "Install App" buttons (login screen + sidebar). */
+  window.ffInstallApp = function(){
+    if(standalone){ if(typeof toast === 'function') toast('FeeFlow Pro is already installed on this device', 'success'); return; }
+    if(evt){
+      evt.prompt();
+      evt.userChoice.then(function(c){ if(c && c.outcome === 'accepted') hideButtons(); evt = null; hide(); });
+      return;
+    }
+    var steps = ios
+      ? 'Tap the <b>Share</b> button in Safari, then choose <b>Add to Home Screen</b>, then tap <b>Add</b>.'
+      : (/Android/i.test(navigator.userAgent)
+        ? 'Tap the <b>⋮</b> menu in Chrome, then choose <b>Install app</b> (or <b>Add to Home screen</b>).'
+        : 'Click the <b>install</b> icon at the right end of the address bar, or open the browser menu <b>⋮</b> and choose <b>Install FeeFlow Pro</b>.');
+    if(typeof openModal === 'function'){
+      openModal('<div class="modal-head"><h3>Install FeeFlow Pro</h3><button class="close-x" onclick="closeModal()">✕</button></div>'
+        + '<div style="font-size:13.5px; line-height:1.6; margin-bottom:6px;">' + steps + '</div>'
+        + '<div class="text-muted" style="font-size:12px;">It then opens like an app with its own icon on your home screen.</div>'
+        + '<div class="modal-actions"><button class="btn btn-primary" onclick="closeModal()">OK</button></div>');
+    }
+  };
   function show(msg, yesLabel, onYes){
     if(bar || standalone || snoozed()) return;
     bar = document.createElement('div');
@@ -3116,7 +3142,7 @@ document.addEventListener('DOMContentLoaded', () => {
       evt.userChoice.then(function(c){ if(c && c.outcome !== 'accepted') ls('ffInstallNo', String(Date.now())); evt = null; hide(); });
     });
   });
-  window.addEventListener('appinstalled', function(){ evt = null; hide(); });
+  window.addEventListener('appinstalled', function(){ evt = null; hide(); hideButtons(); });
   if(ios && !standalone){
     window.addEventListener('load', function(){
       setTimeout(function(){
