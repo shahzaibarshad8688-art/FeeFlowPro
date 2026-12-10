@@ -360,6 +360,14 @@ tbody tr:hover{background:var(--input-bg);}
       Continue with Google
     </button>
     <div class="login-hint" id="login-hint-text">Access is by invitation only. Sign in with the email &amp; password given to you by the administrator — works on any device.</div>
+    <div id="ff-contact-owner" style="margin-top:14px; padding:12px; border-radius:12px; border:1px solid var(--panel-border); text-align:center;">
+      <div id="ff-contact-title" style="font-size:12.5px; font-weight:600; margin-bottom:4px;">Don't have an account?</div>
+      <div class="text-muted" style="font-size:12px; margin-bottom:10px;">Contact the owner to get your account added.</div>
+      <div style="display:flex; gap:8px;">
+        <a class="btn btn-ghost" style="flex:1; text-decoration:none; justify-content:center;" href="https://wa.me/923056643797" target="_blank" rel="noopener" onclick="this.href=ffOwnerLink('whatsapp')">WhatsApp</a>
+        <a class="btn btn-ghost" style="flex:1; text-decoration:none; justify-content:center;" href="mailto:shahzaibarshad8688@gmail.com" onclick="this.href=ffOwnerLink('email')">Email</a>
+      </div>
+    </div>
     <button class="btn btn-ghost ff-install-btn" type="button" onclick="ffInstallApp()" style="width:100%; margin-top:14px;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px; margin-right:6px;"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Install App
     </button>
@@ -1105,6 +1113,7 @@ async function denyAccess(){
   const h = document.getElementById('login-hint-text');
   if(h) h.textContent = 'Your account is not approved yet. Please contact the administrator to activate your access.';
   toast('Access not approved yet. Contact the administrator.', 'error');
+  ffHighlightContact();
 }
 async function loginAsUser(fbUser){
   currentUid = fbUser.uid;
@@ -1166,13 +1175,14 @@ async function handleAuthSubmit(e) {
     const map = {
       'auth/email-already-in-use': 'This email is already registered. Please sign in instead.',
       'auth/invalid-email': 'Please enter a valid email address',
-      'auth/user-not-found': 'No account found with this email. Please create one.',
+      'auth/user-not-found': 'No account found with this email. Contact the owner on WhatsApp or email (below) to get access.',
       'auth/wrong-password': 'Invalid email or password',
-      'auth/invalid-credential': 'Invalid email or password',
+      'auth/invalid-credential': 'Invalid email or password. No account yet? Contact the owner on WhatsApp or email (below).',
       'auth/weak-password': 'Password must be at least 6 characters',
       'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.'
     };
     toast(map[err.code] || ('Authentication failed: ' + err.message), 'error');
+    if(err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password') ffHighlightContact();
   }finally{
     if(mainBtn){ mainBtn.disabled = false; mainBtn.textContent = originalLabel; }
   }
@@ -3085,6 +3095,26 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+</script>
+<script>
+/* ===== Contact the owner (login screen) =====
+   People without an account (or not yet approved) reach the owner directly:
+   WhatsApp opens the owner's chat with a message already written; Email opens
+   a pre-filled mail. The email typed in the login box is included, if any. */
+var FF_OWNER = { wa: '923056643797', email: 'shahzaibarshad8688@gmail.com' };
+function ffOwnerLink(kind){
+  var box = document.getElementById('login-email');
+  var typed = box && box.value ? box.value.trim() : '';
+  var msg = 'Assalam o Alaikum! I need an account / access for FeeFlow Pro.' + (typed ? '\nMy email: ' + typed : '');
+  if(kind === 'email') return 'mailto:' + FF_OWNER.email + '?subject=' + encodeURIComponent('FeeFlow Pro account request') + '&body=' + encodeURIComponent(msg);
+  return 'https://wa.me/' + FF_OWNER.wa + '?text=' + encodeURIComponent(msg);
+}
+function ffHighlightContact(){
+  var box = document.getElementById('ff-contact-owner'); if(!box) return;
+  box.style.borderColor = 'var(--warning)'; box.style.background = 'rgba(251,191,36,.08)';
+  var t = document.getElementById('ff-contact-title'); if(t) t.textContent = 'No account, or not approved yet? Contact the owner:';
+  try{ box.scrollIntoView({block:'nearest', behavior:'smooth'}); }catch(e){}
+}
 </script>
 <script>
 /* ===== Install as an app (PWA) =====
